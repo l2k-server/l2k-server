@@ -1,9 +1,15 @@
 package org.l2kserver.game.handler.dto.request
 
-const val CANCEL_ACTION_REQUEST_PACKET_ID: UByte = 55u
+import java.nio.ByteBuffer
 
 /**
  * Request to cancel current action
  */
 //This packet contains 'unselect' Short value, that seems useless
-data object CancelActionRequest: RequestPacket
+data object CancelActionRequest: RequestPacket {
+
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 55u
+        override fun fromBytes(data: ByteBuffer) = CancelActionRequest
+    }
+}

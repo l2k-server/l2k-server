@@ -16,6 +16,7 @@ import org.l2kserver.game.extensions.model.stats.applyFixedBonusStatsOf
 import org.l2kserver.game.extensions.model.stats.applyPostureBonusOf
 import org.l2kserver.game.model.actor.character.CharacterClass
 import org.l2kserver.game.model.actor.character.PlayerCharacterInstance
+import org.l2kserver.game.model.actor.character.Posture
 import org.l2kserver.game.model.actor.character.PvpState
 import org.l2kserver.game.model.actor.position.Heading
 import org.l2kserver.game.model.item.SoulshotInstance
@@ -23,7 +24,7 @@ import org.l2kserver.game.model.item.SpiritshotInstance
 import org.l2kserver.game.model.stats.BasicStats
 import org.l2kserver.game.model.stats.CombatStats
 import org.l2kserver.game.model.stats.TradeAndInventoryStats
-import org.l2kserver.game.model.store.PrivateStore
+import org.l2kserver.game.model.trade.PrivateStore
 
 /**
  * Player-controlled character in the game world.

@@ -2,7 +2,10 @@ package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.domain.AccessLevel
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.l2kserver.game.handler.dto.request.AdminCommandRequest
 import org.l2kserver.game.handler.dto.response.PlaySoundResponse
 import org.l2kserver.game.handler.dto.response.Sound
@@ -12,7 +15,7 @@ import org.l2kserver.game.handler.dto.response.UpdateStatusResponse
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.model.command.AdminCommand
 import org.l2kserver.game.model.command.CommandDescription
 import org.l2kserver.game.model.command.EnchantCommand
@@ -41,7 +44,7 @@ class AdminCommandService(
     private val rewardService: RewardService
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun handleAdminCommand(commandRequest: AdminCommandRequest) {
         val character = gameWorld.findCharacterById(sessionContext().getCharacterId())
@@ -63,6 +66,7 @@ class AdminCommandService(
             }
             send { SystemMessageResponse("Successfully executed command '${commandRequest.commandString}'") }
         } catch (e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
             log.error(e) { "Failed executing command '${commandRequest.commandString}'" }
             send {
                 SystemMessageResponse(

@@ -2,11 +2,10 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val ENCHANT_ITEM_REQUEST_PACKET_ID: UByte = 88u
-
 data class EnchantRequest(val itemId: Int): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        itemId = data.getInt()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 88u
+        override fun fromBytes(data: ByteBuffer) = EnchantRequest(itemId = data.getInt())
+    }
 }

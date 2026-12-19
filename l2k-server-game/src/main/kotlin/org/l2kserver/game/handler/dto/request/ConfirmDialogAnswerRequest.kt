@@ -3,20 +3,16 @@ package org.l2kserver.game.handler.dto.request
 import org.l2kserver.game.handler.dto.response.ConfirmDialogResponse
 import java.nio.ByteBuffer
 
-const val CONFIRM_DIALOG_ANSWER_RESPONSE_PACKET_ID: UByte = 197u
+sealed interface ConfirmDialogAnswerRequest: RequestPacket {
 
-sealed class ConfirmDialogAnswerRequest: RequestPacket {
+    data class Resurrection(val confirmed: Boolean): ConfirmDialogAnswerRequest
 
-    data class Resurrection(
-        val confirmed: Boolean
-    ): ConfirmDialogAnswerRequest()
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 197u
 
-}
-
-fun ConfirmDialogAnswerRequest(data: ByteBuffer): ConfirmDialogAnswerRequest = when (val requestId = data.getInt()) {
-    ConfirmDialogResponse.Resurrection.REQUEST_ID -> {
-        val answer = data.getInt()
-        ConfirmDialogAnswerRequest.Resurrection(answer > 0)
+        override fun fromBytes(data: ByteBuffer) = when (val requestId = data.getInt()) {
+            ConfirmDialogResponse.Resurrection.REQUEST_ID -> Resurrection(data.getInt() > 0)
+            else -> error("No confirm dialogue exists by id=$requestId")
+        }
     }
-    else -> error("No confirm dialogue exists by id=$requestId")
 }

@@ -2,15 +2,13 @@ package org.l2kserver.game.service
 
 import com.l2jserver.geodriver.Cell
 import com.l2jserver.geodriver.GeoDriver
-import org.l2kserver.game.extensions.getRandomPoint
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.model.actor.CollisionBox
 import org.l2kserver.game.model.actor.position.Position
 import org.l2kserver.game.model.zone.Zone
 import org.l2kserver.game.utils.BresenhamIterator
 import org.springframework.stereotype.Service
 import java.io.File
-import kotlin.random.Random
 
 const val GEO_TILE_X_MIN = 16
 const val GEO_TILE_X_MAX = 26
@@ -23,7 +21,7 @@ private const val GEODATA_PATH = "./geodata"
 class GeoDataService(
     private val geoDriver: GeoDriver
 ) {
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     init {
         for (i: Int in GEO_TILE_X_MIN..GEO_TILE_X_MAX) {
@@ -41,8 +39,7 @@ class GeoDataService(
 
     fun getRandomSpawnPosition(collisionBox: CollisionBox, zone: Zone): Position {
         while (true) {
-            val (x, y) = zone.shape.getRandomPoint()
-            val z = if (zone.zMin == zone.zMax) zone.zMin else Random.nextInt(zone.zMin, zone.zMax)
+            val (x, y, z) = zone.getRandomPosition()
 
             val collisionRect = arrayOf(
                 (x - collisionBox.radius).toInt() to y,

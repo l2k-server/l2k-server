@@ -1,7 +1,9 @@
 package org.l2kserver.game.handler
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import org.l2kserver.game.handler.dto.request.AuthorizationRequest
 import org.l2kserver.game.handler.dto.request.CancelActionRequest
@@ -29,16 +31,16 @@ import org.l2kserver.game.handler.dto.request.ChatMessageRequest
 import org.l2kserver.game.handler.dto.request.DeleteShortcutRequest
 import org.l2kserver.game.handler.dto.request.DropItemRequest
 import org.l2kserver.game.handler.dto.request.CreateShortcutRequest
-import org.l2kserver.game.handler.dto.request.ItemListForPrivateStoreBuyRequest
-import org.l2kserver.game.handler.dto.request.ItemListForPrivateStoreSellRequest
+import org.l2kserver.game.handler.dto.request.PrivateStoreBuyItemListRequest
+import org.l2kserver.game.handler.dto.request.PrivateStoreSellItemListRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreBuySetMessageRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreBuyStartRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreBuyStopRequest
-import org.l2kserver.game.handler.dto.request.BuyInPrivateStoreRequest
+import org.l2kserver.game.handler.dto.request.PrivateStoreSellBuyInRequest
 import org.l2kserver.game.handler.dto.request.BypassToServerRequest
 import org.l2kserver.game.handler.dto.request.ConfirmDialogAnswerRequest
 import org.l2kserver.game.handler.dto.request.EnchantRequest
-import org.l2kserver.game.handler.dto.request.ExchangeRequest
+import org.l2kserver.game.handler.dto.request.TradeRequest
 import org.l2kserver.game.handler.dto.request.LinkRequest
 import org.l2kserver.game.handler.dto.request.RespawnRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreSellSetMessageRequest
@@ -48,8 +50,9 @@ import org.l2kserver.game.handler.dto.request.SocialActionRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreSellStartRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreSellStopRequest
 import org.l2kserver.game.handler.dto.request.StartRotationRequest
-import org.l2kserver.game.handler.dto.request.SellToPrivateStoreRequest
+import org.l2kserver.game.handler.dto.request.PrivateStoreBuySellToRequest
 import org.l2kserver.game.handler.dto.request.StopRotationRequest
+import org.l2kserver.game.handler.dto.request.TradeApproveRequest
 import org.l2kserver.game.handler.dto.request.UseItemRequest
 import org.l2kserver.game.handler.dto.request.UseSkillRequest
 import org.l2kserver.game.handler.dto.request.UserCommandRequest
@@ -68,6 +71,7 @@ import org.l2kserver.game.service.MoveService
 import org.l2kserver.game.service.ShortcutService
 import org.l2kserver.game.service.SkillService
 import org.l2kserver.game.service.SocialService
+import org.l2kserver.game.service.PrivateStoreService
 import org.l2kserver.game.service.TradeService
 import org.l2kserver.game.service.UserCommandService
 import org.springframework.stereotype.Component
@@ -85,8 +89,11 @@ class L2GameRequestHandler(
     private val socialService: SocialService,
     private val shortcutService: ShortcutService,
     private val skillService: SkillService,
+    private val privateStoreService: PrivateStoreService,
     private val tradeService: TradeService
 ) {
+
+    private val log = KotlinLogging.logger(javaClass.name)
 
     @Suppress("CyclomaticComplexMethod")
     suspend fun handleAsync(key: ByteArray, request: RequestPacket?) = scope().launch {
@@ -140,30 +147,30 @@ class L2GameRequestHandler(
             is SkillListRequest -> skillService.getSkillList()
             is UseSkillRequest -> skillService.useSkill(request)
 
-            is ExchangeRequest -> tradeService.startExchanging(request)
+            is TradeRequest -> tradeService.startExchanging(request)
+            is TradeApproveRequest -> tradeService.approveTrade(request)
 
-            is ItemListForPrivateStoreSellRequest -> tradeService.getItemsForPrivateStoreSell()
-            is PrivateStoreSellStartRequest -> tradeService.startPrivateStoreSell(request)
-            is PrivateStoreSellSetMessageRequest -> tradeService.setPrivateStoreSellMessage(request)
-            is BuyInPrivateStoreRequest -> tradeService.buyInPrivateStore(request)
+            is PrivateStoreSellItemListRequest -> privateStoreService.getItemsForPrivateStoreSell()
+            is PrivateStoreSellStartRequest -> privateStoreService.startPrivateStoreSell(request)
+            is PrivateStoreSellSetMessageRequest -> privateStoreService.setPrivateStoreSellMessage(request)
+            is PrivateStoreSellBuyInRequest -> privateStoreService.buyInPrivateStore(request)
 
-            is ItemListForPrivateStoreBuyRequest -> tradeService.getItemsForPrivateStoreBuy()
-            is PrivateStoreBuyStartRequest -> tradeService.startPrivateStoreBuy(request)
-            is PrivateStoreBuySetMessageRequest -> tradeService.setPrivateStoreBuyMessage(request)
-            is SellToPrivateStoreRequest -> tradeService.sellToPrivateStore(request)
+            is PrivateStoreBuyItemListRequest -> privateStoreService.getItemsForPrivateStoreBuy()
+            is PrivateStoreBuyStartRequest -> privateStoreService.startPrivateStoreBuy(request)
+            is PrivateStoreBuySetMessageRequest -> privateStoreService.setPrivateStoreBuyMessage(request)
+            is PrivateStoreBuySellToRequest -> privateStoreService.sellToPrivateStore(request)
 
-            is PrivateStoreSellStopRequest, is PrivateStoreBuyStopRequest -> tradeService.stopPrivateStore()
+            is PrivateStoreSellStopRequest, is PrivateStoreBuyStopRequest -> privateStoreService.stopPrivateStore()
 
             null -> send { ActionFailedResponse }
         }
     }
 
-    suspend fun handleDisconnect() {
+    suspend fun handleDisconnect() = runCatching {
         authorizationService.logOut()
         characterService.exitWorld()
         sessionContext().close()
-    }
+    }.onFailure { log.error(it) { "Error on handling disconnect" } }
 
-    private suspend fun scope() = CoroutineScope(Dispatchers.Default + sessionContext())
-
+    private suspend fun scope() = CoroutineScope(currentCoroutineContext() + Dispatchers.Default)
 }

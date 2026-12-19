@@ -1,5 +1,13 @@
 package org.l2kserver.game.handler.dto.request
 
-const val CHARACTER_TEMPLATES_REQUEST_PACKET_ID: UByte = 14u
+import java.nio.ByteBuffer
 
-data object CharacterTemplatesRequest: RequestPacket
+data object CharacterTemplatesRequest: RequestPacket {
+
+    @Suppress("unused")
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 14u
+        override fun fromBytes(data: ByteBuffer) = CharacterTemplatesRequest
+    }
+
+}

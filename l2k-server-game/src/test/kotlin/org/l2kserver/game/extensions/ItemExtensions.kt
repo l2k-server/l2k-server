@@ -1,8 +1,8 @@
 package org.l2kserver.game.extensions
 
 import org.l2kserver.game.model.item.ItemInstance
-import org.l2kserver.game.model.store.ItemInWishList
-import org.l2kserver.game.model.store.ItemOnSale
+import org.l2kserver.game.model.trade.ItemInWishList
+import org.l2kserver.game.model.trade.ItemOnSale
 
 fun ItemInstance.toItemOnSale(price: Int, amount: Int = this.amount): ItemOnSale {
     require(amount <= this.amount) { "Not enough items to map it to ItemOnSale!" }

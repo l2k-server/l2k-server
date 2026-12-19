@@ -1,5 +1,11 @@
 package org.l2kserver.game.handler.dto.request
 
-const val SKILL_LIST_REQUEST_PACKET_ID: UByte = 63u
+import java.nio.ByteBuffer
 
-data object SkillListRequest: RequestPacket
+data object SkillListRequest: RequestPacket {
+
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 63u
+        override fun fromBytes(data: ByteBuffer) = SkillListRequest
+    }
+}

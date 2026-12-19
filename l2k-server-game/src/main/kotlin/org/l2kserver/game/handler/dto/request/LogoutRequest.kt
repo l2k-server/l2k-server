@@ -1,5 +1,13 @@
 package org.l2kserver.game.handler.dto.request
 
-const val LOGOUT_REQUEST_PACKET_ID: UByte = 9u
+import java.nio.ByteBuffer
 
-data object LogoutRequest: RequestPacket
+data object LogoutRequest: RequestPacket {
+
+    @Suppress("unused")
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 9u
+        override fun fromBytes(data: ByteBuffer) = LogoutRequest
+    }
+
+}

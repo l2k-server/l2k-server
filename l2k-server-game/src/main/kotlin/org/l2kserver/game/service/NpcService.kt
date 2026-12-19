@@ -3,14 +3,16 @@ package org.l2kserver.game.service
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import org.l2kserver.game.extensions.model.actor.asMutable
 import org.l2kserver.game.extensions.model.actor.isAttacking
 import org.l2kserver.game.extensions.model.actor.toFighting
 import org.l2kserver.game.handler.dto.ChatTab
 import org.l2kserver.game.handler.dto.response.ChatMessageResponse
 import org.l2kserver.game.model.actor.NpcInstanceImpl
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.handler.dto.response.DeleteObjectResponse
 import org.l2kserver.game.model.actor.CollisionBox
 import org.l2kserver.game.model.actor.Intention
@@ -46,7 +48,7 @@ class NpcService(
     override val gameWorld: GameWorld
 ): AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     @EventListener(ApplicationStartedEvent::class, condition = "!@environment.acceptsProfiles('test')")
     fun spawnNpcs() = runBlocking {
@@ -70,17 +72,15 @@ class NpcService(
                 .filter { !it.isDead() }
                 .forEach { npc -> npc.ai?.let { ai ->
                     try {
-                        val objectEvents = if (ai.perceptionRadius() > 0)
+                        val events = if (ai.perceptionRadius() > 0)
                             scanPlayersAround(npc, ai.perceptionRadius())
                                 .first.map { AiEvent.ObjectAppeared(it) }
-                        else emptySet()
+                        else emptyList()
 
-                        val events = mutableListOf<AiEvent>()
-
-                        while (true) npc.eventsHappened.poll()?.let { events.add(it) } ?: break
-                        ai.onTick(events + objectEvents).forEach { performDesiredAction(npc, it) }
+                        ai.onTick(events).forEach { performDesiredAction(npc, it) }
                     }
                     catch (e: Throwable) {
+                        if (e is CancellationException) ensureActive()
                         log.error(e) { "An error occurred when handling $npc's ai" }
                     }
                 }}
@@ -90,7 +90,7 @@ class NpcService(
     /** Handles [npc]'s death - schedules corpse disappearing and respawn */
     suspend fun handleNpcDeath(npc: NpcInstanceImpl) = asyncTaskService.launchOnce {
         //Set npc state to default
-        npc.state = NpcState.Idle()
+        npc.state = NpcState.Idle
 
         npc.targetedBy.forEach { it.asMutable().targetId = null }
 

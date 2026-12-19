@@ -1,6 +1,6 @@
 package org.l2kserver.login.handler
 
-import org.l2kserver.login.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.login.handler.dto.request.AuthGameGuardRequest
 import org.l2kserver.login.handler.dto.request.AuthLoginRequest
 import org.l2kserver.login.handler.dto.request.RequestPacket
@@ -14,7 +14,7 @@ class L2LoginHandler(
     private val loginService: LoginService
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun handle(sessionId: Int, request: RequestPacket) = when (request) {
         is AuthGameGuardRequest -> {

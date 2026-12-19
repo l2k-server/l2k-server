@@ -3,13 +3,13 @@ package org.l2kserver.game.handler.dto.request
 import org.l2kserver.game.model.item.Slot
 import java.nio.ByteBuffer
 
-const val DISARM_ITEM_REQUEST_PACKET_ID: UByte = 17u
-
 /**
  * Request to take off item, equipped at [slot]
  */
-data class TakeOffItemRequest(
-    val slot: Slot
-): RequestPacket {
-    constructor(data: ByteBuffer): this(Slot.byId(data.getInt()))
+data class TakeOffItemRequest(val slot: Slot): RequestPacket {
+
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 17u
+        override fun fromBytes(data: ByteBuffer) = TakeOffItemRequest(Slot.byId(data.getInt()))
+    }
 }

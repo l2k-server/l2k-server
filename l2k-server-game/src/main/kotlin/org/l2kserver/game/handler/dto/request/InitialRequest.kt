@@ -2,15 +2,14 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val INITIAL_REQUEST_PACKET_ID: UByte = 0u
-
 data class InitialRequest(
     val protocolVersion: Int
 ): RequestPacket {
 
-    //Initial request has more data but it is unused
-    constructor(data: ByteBuffer): this(
-        protocolVersion = data.getInt()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 0u
+        //Initial request has more data but it is unused
+        override fun fromBytes(data: ByteBuffer) = InitialRequest(protocolVersion = data.getInt())
+    }
 
 }

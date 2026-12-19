@@ -12,7 +12,7 @@ import org.l2kserver.game.domain.ItemEntity.Companion.new
 import org.l2kserver.game.domain.PlayerCharacterEntity
 import org.l2kserver.game.domain.PlayerCharacterTable
 import org.l2kserver.game.domain.SkillEntity
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.model.actor.character.CharacterRace
 import org.l2kserver.game.model.actor.character.Gender
@@ -35,7 +35,7 @@ class PlayerCharacterRepository(
     private val levelProperties: LevelProperties,
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     fun create(
         accountName: String, characterName: String, race: CharacterRace, gender: Gender,

@@ -5,7 +5,7 @@ import com.hazelcast.client.ClientListener
 import com.hazelcast.config.Config
 import com.hazelcast.core.Hazelcast
 import com.hazelcast.core.HazelcastInstance
-import org.l2kserver.login.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -19,7 +19,7 @@ class HazelcastConfiguration {
         val hazelcast = Hazelcast.newHazelcastInstance(config)
 
         hazelcast.clientService.addClientListener(object: ClientListener {
-            private val log = logger()
+            private val log = KotlinLogging.logger(javaClass.name)
 
             override fun clientConnected(client: Client) = log.info { "Connected gameserver ${client.name}" }
 

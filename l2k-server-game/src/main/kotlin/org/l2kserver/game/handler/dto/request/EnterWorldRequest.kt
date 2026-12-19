@@ -1,5 +1,11 @@
 package org.l2kserver.game.handler.dto.request
 
-const val ENTER_WORLD_REQUEST_PACKET_ID: UByte = 3u
+import java.nio.ByteBuffer
 
-data object EnterWorldRequest: RequestPacket
+data object EnterWorldRequest: RequestPacket {
+
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 3u
+        override fun fromBytes(data: ByteBuffer) = EnterWorldRequest
+    }
+}

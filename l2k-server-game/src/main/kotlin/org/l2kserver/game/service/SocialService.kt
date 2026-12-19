@@ -1,6 +1,6 @@
 package org.l2kserver.game.service
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.request.ChatMessageRequest
 import org.l2kserver.game.handler.dto.response.ChatMessageResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
@@ -10,7 +10,7 @@ import org.l2kserver.game.model.map.TownRegistry
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sendTo
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 
@@ -24,7 +24,7 @@ class SocialService(
     @param:Value($$"${chat.general_chat_range}") private val generalChatRange: Int,
 ): AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun handleChatMessageRequest(request: ChatMessageRequest) {
         val speaker = gameWorld.findActorById(sessionContext().getCharacterId())

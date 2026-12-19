@@ -1,13 +1,13 @@
 package org.l2kserver.game.service
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.request.UserCommand
 import org.l2kserver.game.handler.dto.request.UserCommandRequest
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
 import org.l2kserver.game.model.map.TownRegistry
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.stereotype.Service
 
 @Service
@@ -15,7 +15,7 @@ class UserCommandService(
     override val gameWorld: GameWorld
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun handleUserCommand(request: UserCommandRequest) {
         val context = sessionContext()

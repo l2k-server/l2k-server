@@ -1,7 +1,7 @@
 package org.l2kserver.login.configuration
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.l2kserver.login.extensions.logger
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -13,7 +13,7 @@ class GameserversConfiguration @Autowired constructor(
     val gameservers: List<RegisteredGameserver>
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     @PostConstruct
     fun init() = gameservers.forEach { gameserver ->

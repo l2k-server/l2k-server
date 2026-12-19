@@ -14,3 +14,5 @@ interface GameWorldObject {
     val position: Position
     val collisionBox: CollisionBox
 }
+
+data class CollisionBox(val radius: Double = 0.0, val height: Double = 0.0)

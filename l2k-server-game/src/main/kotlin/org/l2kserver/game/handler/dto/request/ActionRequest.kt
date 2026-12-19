@@ -4,8 +4,6 @@ import java.nio.ByteBuffer
 import org.l2kserver.game.extensions.getBoolean
 import org.l2kserver.game.model.actor.position.Position
 
-const val ACTION_REQUEST_PACKET_ID: UByte = 4u
-
 /**
  * If player has no target selected, sets target to npc or player with targetId.
  * If targetId equals selected target id, applies an action on it (attack monster or talk to npc)
@@ -20,14 +18,17 @@ data class ActionRequest(
     val isForced: Boolean
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        targetId = data.getInt(),
-        position = Position(
-            data.getInt(),
-            data.getInt(),
-            data.getInt()
-        ),
-        isForced = data.getBoolean()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 4u
 
+        override fun fromBytes(data: ByteBuffer) = ActionRequest(
+            targetId = data.getInt(),
+            position = Position(
+                data.getInt(),
+                data.getInt(),
+                data.getInt()
+            ),
+            isForced = data.getBoolean()
+        )
+    }
 }

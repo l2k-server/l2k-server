@@ -45,11 +45,11 @@ import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.handler.dto.response.ChooseItemToEnchantResponse
 import org.l2kserver.game.handler.dto.response.item
 import org.l2kserver.game.handler.dto.response.operation
-import org.l2kserver.game.model.actor.Posture
+import org.l2kserver.game.model.actor.character.Posture
 import org.l2kserver.game.model.item.ItemRegistry
 import org.l2kserver.game.model.item.Slot
 import org.l2kserver.game.model.skill.effect.AbnormalType
-import org.l2kserver.game.model.store.PrivateStore
+import org.l2kserver.game.model.trade.PrivateStore
 import org.l2kserver.game.network.session.sessionContextOf
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.random.Random

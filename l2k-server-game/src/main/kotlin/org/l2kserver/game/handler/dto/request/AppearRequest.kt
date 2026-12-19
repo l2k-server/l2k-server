@@ -1,6 +1,12 @@
 package org.l2kserver.game.handler.dto.request
 
-const val APPEAR_REQUEST_PACKET_ID: UByte = 48u
+import java.nio.ByteBuffer
 
 /** Requests characterInfo after appearing (f.e. after teleporting) */
-data object AppearRequest: RequestPacket
+data object AppearRequest: RequestPacket {
+
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 48u
+        override fun fromBytes(data: ByteBuffer) = AppearRequest
+    }
+}

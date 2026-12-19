@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import java.nio.ByteBuffer
 import org.l2kserver.game.model.actor.position.Position
 
-const val MOVE_REQUEST_PACKET_ID: UByte = 1u
-
 /**
  * Request to move character
  *
@@ -17,11 +15,14 @@ data class MoveRequest(
     val characterPosition: Position,
     val byMouse: Boolean
 ): RequestPacket {
-    
-    constructor(data: ByteBuffer): this(
-        targetPosition = Position(data.getInt(), data.getInt(), data.getInt()),
-        characterPosition = Position(data.getInt(), data.getInt(),data.getInt()),
-        byMouse = data.getInt() != 0
-    )
 
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 1u
+
+        override fun fromBytes(data: ByteBuffer) = MoveRequest(
+            targetPosition = Position(data.getInt(), data.getInt(), data.getInt()),
+            characterPosition = Position(data.getInt(), data.getInt(),data.getInt()),
+            byMouse = data.getInt() != 0
+        )
+    }
 }

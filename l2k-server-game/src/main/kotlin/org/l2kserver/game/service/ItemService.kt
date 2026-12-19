@@ -3,7 +3,7 @@ package org.l2kserver.game.service
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.configuration.properties.EnchantProperties
 import org.l2kserver.game.extensions.forEachInstanceMatching
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.extensions.model.item.canBeEnchantedBy
 import org.l2kserver.game.extensions.model.item.toScatteredItem
 import org.l2kserver.game.handler.dto.request.AutoUseSsRequest
@@ -50,12 +50,12 @@ import org.l2kserver.game.model.item.JewelryInstance
 import org.l2kserver.game.model.item.WeaponInstance
 import org.l2kserver.game.model.item.WeaponType
 import org.l2kserver.game.model.reward.RewardItem
-import org.l2kserver.game.model.store.PrivateStore
+import org.l2kserver.game.model.trade.PrivateStore
 import org.l2kserver.game.utils.withChance
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sendTo
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.stereotype.Service
 import org.springframework.context.annotation.Lazy
 import java.util.concurrent.ConcurrentHashMap
@@ -78,7 +78,7 @@ class ItemService(
     override val gameWorld: GameWorld
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /**
      * Opened enchant sessions. Key - character id, value - scroll item id
@@ -302,11 +302,10 @@ class ItemService(
 
     /** Cancels enchant session and notifies client (if necessary) */
     suspend fun clearEnchantSession(character: PlayerCharacterInstanceImpl) {
-        log.debug { "'$character' has quit enchant session" }
-
         enchantSessions.remove(character.id)?.let {
             send { SystemMessageResponse.EnchantmentCancelled }
             send { CloseChooseItemToEnchantResponse }
+            log.debug { "'$character' has quit enchant session" }
         }
     }
 

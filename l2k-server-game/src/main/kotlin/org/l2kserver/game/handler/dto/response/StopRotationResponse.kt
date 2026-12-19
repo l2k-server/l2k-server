@@ -14,6 +14,6 @@ data class StopRotationResponse(
     override val data = littleEndianByteArray {
         putUByte(STOP_ROTATION_RESPONSE_PACKET_ID)
         putInt(actorId)
-        putInt(heading.value.toInt())
+        putInt(heading.toInt())
     }
 }

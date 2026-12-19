@@ -1,6 +1,7 @@
 package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.select
+import org.l2kserver.game.domain.ItemTable
 import org.l2kserver.game.domain.PlayerCharacterTable
 import org.springframework.boot.context.event.ApplicationStartedEvent
 import org.springframework.context.event.EventListener
@@ -20,6 +21,9 @@ class IdGenerationService {
     fun init() {
         PlayerCharacterTable.select(PlayerCharacterTable.id).forEach {
             freeIds.set(it[PlayerCharacterTable.id].value - FIRST_ID)
+        }
+        ItemTable.select(ItemTable.id).forEach {
+            freeIds.set(it[ItemTable.id].value - FIRST_ID)
         }
     }
 

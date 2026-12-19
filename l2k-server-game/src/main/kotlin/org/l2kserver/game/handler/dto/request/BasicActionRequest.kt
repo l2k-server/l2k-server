@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import java.nio.ByteBuffer
 import org.l2kserver.game.extensions.getBoolean
 
-const val BASIC_ACTION_REQUEST_PACKET_ID: UByte = 69u
-
 /**
  * Character or servitor basic action request
  *
@@ -19,12 +17,16 @@ data class BasicActionRequest(
     val holdPosition: Boolean
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        action = BasicAction.byId(data.getInt()),
-        isForced = data.getInt() != 0,
-        holdPosition = data.getBoolean()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 69u
 
+        override fun fromBytes(data: ByteBuffer) = BasicActionRequest(
+            action = BasicAction.byId(data.getInt()),
+            isForced = data.getInt() != 0,
+            holdPosition = data.getBoolean()
+        )
+
+    }
 }
 
 enum class BasicAction(val id: Int) {

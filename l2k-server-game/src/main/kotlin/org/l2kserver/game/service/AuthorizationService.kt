@@ -1,6 +1,6 @@
 package org.l2kserver.game.service
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.request.AuthorizationRequest
 import org.l2kserver.game.handler.dto.request.InitialRequest
 import org.l2kserver.game.handler.dto.response.InitialResponse
@@ -19,7 +19,7 @@ class AuthorizationService(
     private val acceptableProtocolVersion: Int
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun checkProtocolVersion(request: InitialRequest, key: ByteArray) {
         require(request.protocolVersion == acceptableProtocolVersion) {

@@ -1,5 +1,13 @@
 package org.l2kserver.game.handler.dto.request
 
-const val RESTART_REQUEST_PACKET_ID: UByte = 70u
+import java.nio.ByteBuffer
 
-data object RestartRequest: RequestPacket
+data object RestartRequest: RequestPacket {
+
+    @Suppress("unused")
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 70u
+        override fun fromBytes(data: ByteBuffer) = RestartRequest
+    }
+
+}

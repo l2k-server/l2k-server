@@ -11,7 +11,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.configuration.properties.LevelProperties
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import org.l2kserver.game.extensions.model.actor.toFighting
 import org.l2kserver.game.handler.dto.response.AttackResponse
 import org.l2kserver.game.handler.dto.response.CancelCastingResponse
@@ -36,7 +38,7 @@ import org.l2kserver.game.model.skill.effect.DamageEffect
 import org.l2kserver.game.model.skill.ActiveSkillInstance
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sendTo
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import kotlin.math.roundToInt
@@ -59,7 +61,7 @@ class CombatService(
     override val gameWorld: GameWorld
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /** Key - actor ID, value - time when actor can hit again */
     private val nextAttackAvailableTimeMap = ConcurrentHashMap<Int, Long>()
@@ -93,6 +95,7 @@ class CombatService(
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
             log.error(e) { "An error occurred while attacking target $attacked by $attacker" }
         }
     }
@@ -288,22 +291,16 @@ class CombatService(
     ): Sequence<MutableActorInstance> {
         val sweepRange = (attacker.stats.attackRange * 1.5).roundToInt()
 
-        val headingToMainTarget = attacker.position.headingTo(attacked.position)
-        val minHeading = (headingToMainTarget - attacker.stats.aoeHitSpread).value
-        val maxHeading = (headingToMainTarget + attacker.stats.aoeHitSpread).value
-
         return gameWorld
             .findAllActorsNear(attacker, sweepRange)
             .filter { it != attacked && it != attacker }
             .filter { it.isEnemyOf(attacker) && !it.isDead() }
             .filter {
-                val headingToIt = attacker.position.headingTo(it.position).value
-
-                if (minHeading < maxHeading) headingToIt in minHeading..maxHeading
-                else {
-                    headingToIt in minHeading..UShort.MAX_VALUE
-                            || headingToIt in UShort.MIN_VALUE..maxHeading
-                }
+                val headingToMainTarget = attacker.position.headingTo(attacked.position)
+                attacker.position.headingTo(it.position).isBetween(
+                    headingToMainTarget.toInt() - attacker.stats.aoeHitSpread,
+                    headingToMainTarget.toInt() + attacker.stats.aoeHitSpread
+                )
             }
             .shuffled()
             .take(attacker.stats.aoeTargetsAmount)

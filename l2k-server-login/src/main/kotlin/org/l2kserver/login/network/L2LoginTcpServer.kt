@@ -1,5 +1,6 @@
 package org.l2kserver.login.network
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
@@ -9,16 +10,19 @@ import io.ktor.utils.io.readShort
 import io.ktor.utils.io.writeFully
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.l2kserver.login.extensions.getScrambledModulus
-import org.l2kserver.login.extensions.logger
 import org.l2kserver.login.extensions.readByteArray
 import org.l2kserver.login.handler.L2LoginHandler
 import org.l2kserver.login.handler.dto.request.RequestPacket
@@ -32,6 +36,7 @@ import org.springframework.stereotype.Component
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 import java.util.concurrent.Executors
+import kotlin.time.Duration.Companion.milliseconds
 
 @Component
 @Suppress("unused")
@@ -42,17 +47,18 @@ class L2LoginTcpServer(
     @param:Value($$"${server.port}") private val port: Int,
     @param:Value($$"${server.readTimeout}") private val readTimeout: Long
 ) {
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     private val selectorManager = SelectorManager(Dispatchers.IO)
     private val executor = CoroutineScope(Executors.newSingleThreadExecutor().asCoroutineDispatcher())
 
     @PostConstruct
-    fun start() = executor.launch {
-        val serverSocket = aSocket(selectorManager).tcp().bind(port = port)
+    fun start() = executor.launch { startListening() }
+
+    private suspend fun startListening() = aSocket(selectorManager).tcp().bind(port = port).use { serverSocket ->
         log.info { "Server is listening on port $port" }
 
-        while (isActive) {
+        while (currentCoroutineContext().isActive) {
             val socket = serverSocket.accept()
             log.info { "Got connection ${socket.remoteAddress}" }
 
@@ -78,7 +84,7 @@ class L2LoginTcpServer(
                     while (coroutineContext.isActive) {
                         val dataSize = readChannel.readShort().reverseByteOrder()
 
-                        val data = withTimeout(readTimeout) {
+                        val data = withTimeout(readTimeout.milliseconds) {
                             readChannel.readByteArray(dataSize - Short.SIZE_BYTES)
                         }
 
@@ -91,11 +97,13 @@ class L2LoginTcpServer(
                     }
                 } catch (_: ClosedReceiveChannelException) {
                 } catch (e: Exception) {
+                    if (e is CancellationException) ensureActive()
                     log.error(e) { "An error occurred on handling connection with ${socket.remoteAddress}" }
                 } finally {
                     log.info { "Disconnected ${socket.remoteAddress}" }
                     sessionRepository.deleteById(sessionId)
-                    socket.close()
+                    delay(2000.milliseconds) // wait for 2 seconds to send remaining packets
+                    socket.cancel()
                 }
             }
         }

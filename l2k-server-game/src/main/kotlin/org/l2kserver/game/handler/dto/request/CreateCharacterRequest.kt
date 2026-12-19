@@ -3,10 +3,8 @@ package org.l2kserver.game.handler.dto.request
 import java.nio.ByteBuffer
 import org.l2kserver.game.extensions.getUTF16String
 
-const val CREATE_CHARACTER_REQUEST_PACKET_ID: UByte = 11u
-
 /**
- * Request to delete a character.
+ * Request to create a character.
  * Contains parameters for character creation set by player - class, race, appearance
  */
 data class CreateCharacterRequest(
@@ -25,20 +23,25 @@ data class CreateCharacterRequest(
     val faceType: Int
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        characterName = data.getUTF16String(),
-        raceId = data.getInt(),
-        genderId = data.getInt(),
-        classId = data.getInt(),
-        int = data.getInt(),
-        str = data.getInt(),
-        con = data.getInt(),
-        men = data.getInt(),
-        dex = data.getInt(),
-        wit = data.getInt(),
-        hairStyle = data.getInt(),
-        hairColor = data.getInt(),
-        faceType = data.getInt()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 11u
+
+        override fun fromBytes(data: ByteBuffer) = CreateCharacterRequest(
+            characterName = data.getUTF16String(),
+            raceId = data.getInt(),
+            genderId = data.getInt(),
+            classId = data.getInt(),
+            int = data.getInt(),
+            str = data.getInt(),
+            con = data.getInt(),
+            men = data.getInt(),
+            dex = data.getInt(),
+            wit = data.getInt(),
+            hairStyle = data.getInt(),
+            hairColor = data.getInt(),
+            faceType = data.getInt()
+        )
+
+    }
 
 }

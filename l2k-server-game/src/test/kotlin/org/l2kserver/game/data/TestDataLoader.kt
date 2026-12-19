@@ -15,7 +15,7 @@ import org.l2kserver.game.data.skill.PowerShot
 import org.l2kserver.game.data.skill.PowerStrike
 import org.l2kserver.game.domain.AccessLevel
 import org.l2kserver.game.domain.PlayerCharacterTable
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.model.GameData
 import org.l2kserver.game.model.GameDataRegistry
 import org.l2kserver.game.model.actor.character.Gender
@@ -49,7 +49,7 @@ class TestDataLoader(
     private val shortcutRepository: ShortcutRepository,
     private val levelProperties: LevelProperties
 ) {
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     @EventListener(ApplicationStartedEvent::class)
     fun init() {

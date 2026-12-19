@@ -12,7 +12,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.model.actor.ActorInstance
 import org.l2kserver.game.utils.withDelay
 
@@ -26,7 +26,7 @@ import kotlin.collections.set
 @Service
 class AsyncTaskService {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     /** Storage for global tasks */
     private val taskJobMap = ConcurrentHashMap<String, Job>()
