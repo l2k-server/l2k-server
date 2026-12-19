@@ -1,5 +1,11 @@
 package org.l2kserver.game.handler.dto.request
 
-const val MANOR_EXTENDED_REQUEST_PACKET_ID: UShort = 8u
+import java.nio.ByteBuffer
 
-data object ManorListRequest: ExtendedRequestPacket
+data object ManorListRequest: ExtendedRequestPacket {
+
+    object Factory: ExtendedRequestPacket.Factory {
+        override val extendedRequestPacketId: UShort = 8u
+        override fun fromBytes(data: ByteBuffer) = ManorListRequest
+    }
+}

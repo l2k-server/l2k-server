@@ -3,7 +3,7 @@ package org.l2kserver.game.configuration
 import com.hazelcast.config.Config
 import com.hazelcast.core.Hazelcast
 import com.hazelcast.core.HazelcastInstance
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Profile
 @Configuration
 @Profile("test")
 class HazelcastInstanceTestConfiguration {
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     @Bean(destroyMethod = "shutdown")
     fun hazelcast(): HazelcastInstance {

@@ -1,8 +1,14 @@
 package org.l2kserver.game.handler.dto.request
 
-const val SHOW_MAP_REQUEST_PACKET_ID: UByte = 205u
+import java.nio.ByteBuffer
 
 /**
  * Request to show map
  */
-data object ShowMapRequest: RequestPacket
+data object ShowMapRequest: RequestPacket {
+
+    object Factory: RequestPacket.Factory {
+        override val requestPacketId: UByte = 205u
+        override fun fromBytes(data: ByteBuffer) = ShowMapRequest
+    }
+}

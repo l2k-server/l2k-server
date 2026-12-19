@@ -3,10 +3,13 @@ package org.l2kserver.game.handler.dto.request
 import org.l2kserver.game.extensions.getUTF16String
 import java.nio.ByteBuffer
 
-const val LINK_REQUEST_PACKET_ID: UByte = 32u
+/**
+ * Request to handle some action, mentioned in NpcChatWindow link
+ */
+data class LinkRequest(val link: String): RequestPacket {
 
-data class LinkRequest(
-    val link: String
-): RequestPacket {
-    constructor(data: ByteBuffer): this(link = data.getUTF16String())
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 32u
+        override fun fromBytes(data: ByteBuffer) = LinkRequest(link = data.getUTF16String())
+    }
 }

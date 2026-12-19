@@ -1,7 +1,7 @@
 package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.extensions.model.actor.isAttacking
 import org.l2kserver.game.extensions.model.actor.isInteractableBy
 import org.l2kserver.game.handler.dto.request.ActionRequest
@@ -25,10 +25,10 @@ import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.model.actor.ScatteredItem
 import org.l2kserver.game.model.actor.MoveType
 import org.l2kserver.game.model.actor.MutableActorInstance
-import org.l2kserver.game.model.actor.Posture
+import org.l2kserver.game.model.actor.character.Posture
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.stereotype.Service
 import kotlin.math.roundToInt
 
@@ -37,12 +37,12 @@ const val INTERACTION_DISTANCE = 40
 /** Handles player's actions, like attacking, setting target, switching sit and stand... */
 @Service
 class ActionService(
-    private val tradeService: TradeService,
+    private val privateStoreService: PrivateStoreService,
     private val asyncTaskService: AsyncTaskService,
 
     override val gameWorld: GameWorld
 ) : AbstractService() {
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /** Handles request to attack */
     suspend fun attackTarget(attackRequest: AttackRequest) {
@@ -128,7 +128,7 @@ class ActionService(
                 }
             }
 
-            BasicAction.GENERAL_MANUFACTURE -> tradeService.startGeneralPrivateManufacture()
+            BasicAction.GENERAL_MANUFACTURE -> privateStoreService.startGeneralPrivateManufacture()
         }
     }
 
@@ -167,7 +167,7 @@ class ActionService(
 
                 NpcChatWindowResponse(npcId = target.id, message = replica )
             }
-            is PlayerCharacterInstanceImpl -> tradeService.showPrivateStoreOf(target)
+            is PlayerCharacterInstanceImpl -> privateStoreService.showPrivateStoreOf(target)
         }
     }
 

@@ -1,5 +1,6 @@
 package org.l2kserver.login.service
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -8,7 +9,6 @@ import org.l2kserver.login.configuration.RegisteredGameserver
 import org.l2kserver.login.extensions.domain.create
 import org.l2kserver.login.extensions.domain.findByLogin
 import org.l2kserver.login.extensions.domain.updateLastActive
-import org.l2kserver.login.extensions.logger
 import org.l2kserver.login.handler.dto.request.AuthGameGuardRequest
 import org.l2kserver.login.handler.dto.request.AuthLoginRequest
 import org.l2kserver.login.handler.dto.request.SelectGameserverRequest
@@ -32,6 +32,7 @@ import org.l2kserver.login.utils.PasswordUtils
 import org.l2kserver.login.utils.ServerUtils
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import kotlin.time.Duration.Companion.milliseconds
 
 @Service
 class LoginService(
@@ -45,7 +46,7 @@ class LoginService(
     private val connectionToGameServerTimeout: Long
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     /**
      * Pretends to authorize GameGuard
@@ -177,7 +178,7 @@ class LoginService(
     private suspend fun launchCleaningJob(
         login: String, gameserverName: String
     ) = CoroutineScope(NonCancellable).launch {
-        delay(connectionToGameServerTimeout)
+        delay(connectionToGameServerTimeout.milliseconds)
         loggedInUsersRepository.findByLogin(login, gameserverName)?.let {
             if (it.state != LoggedInUserState.CONNECTED_TO_GAME_SERVER) {
                 log.warn { "Player '$login' has not connected to Game Server in $connectionToGameServerTimeout ms" }

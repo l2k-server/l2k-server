@@ -5,7 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.model.skill.SkillTargetType
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.extensions.model.actor.asMutable
 import org.l2kserver.game.extensions.model.actor.hasEnoughConsumableItemFor
 import org.l2kserver.game.extensions.model.actor.hasEnoughHpToCast
@@ -56,9 +56,8 @@ import org.l2kserver.game.model.skill.SkillRegistry
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sendTo
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.utils.withDelay
-
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import java.time.Instant
@@ -83,7 +82,7 @@ class SkillService(
     override val gameWorld: GameWorld
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /** Sends a full list of skills to the player in the current session */
     suspend fun getSkillList() = suspendTransaction {
@@ -314,7 +313,6 @@ class SkillService(
      * and returns false
      *
      * @param skill Skill that the actor is trying to use
-     * @param context Context of skill usage
      *
      * @return true - if actor can use [skill], false if not
      */

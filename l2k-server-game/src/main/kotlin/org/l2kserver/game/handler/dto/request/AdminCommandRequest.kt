@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import java.nio.ByteBuffer
 import org.l2kserver.game.extensions.getUTF16String
 
-const val ADMIN_COMMAND_REQUEST_PACKET_ID: UByte = 91u
-
 /**
  * Request to execute admin command
  *
@@ -14,8 +12,8 @@ const val ADMIN_COMMAND_REQUEST_PACKET_ID: UByte = 91u
  */
 data class AdminCommandRequest(val commandString: String): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        commandString = data.getUTF16String()
-    )
-
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 91u
+        override fun fromBytes(data: ByteBuffer) = AdminCommandRequest(commandString = data.getUTF16String())
+    }
 }

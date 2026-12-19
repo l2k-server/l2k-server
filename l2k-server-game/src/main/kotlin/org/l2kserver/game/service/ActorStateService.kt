@@ -3,7 +3,7 @@ package org.l2kserver.game.service
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import java.lang.System.currentTimeMillis
 import java.util.concurrent.ConcurrentHashMap
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.response.TemporalEffectsResponse
 import org.l2kserver.game.handler.dto.response.ChangeMoveTypeResponse
 import org.l2kserver.game.handler.dto.response.FullCharacterResponse
@@ -20,7 +20,7 @@ import org.l2kserver.game.model.actor.MutableActorInstance
 import org.l2kserver.game.model.actor.character.PvpState
 import org.l2kserver.game.model.actor.npc.NpcState
 import org.l2kserver.game.network.session.sendTo
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
@@ -46,7 +46,7 @@ class ActorStateService(
     @param:Value($$"${game.pvpFlagTimeMs}") private val pvpFlagTimeMs: Int,
     @param:Value($$"${game.pvpFlagEndingTimeMs}") private val pvpFlagEndingTimeMs: Int
 ) : AbstractService() {
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /**
      * Key - actor, value - time when actor must stop standing in combat stance
@@ -124,7 +124,7 @@ class ActorStateService(
             fightingActors.remove(actor)
         }
 
-        if (actor is NpcInstanceImpl) actor.state = NpcState.Idle()
+        if (actor is NpcInstanceImpl) actor.state = NpcState.Idle
     }
 
     /**

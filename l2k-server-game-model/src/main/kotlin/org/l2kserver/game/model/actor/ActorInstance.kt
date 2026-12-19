@@ -6,6 +6,7 @@ import org.l2kserver.game.model.item.WeaponType
 import org.l2kserver.game.model.skill.effect.TemporalAbnormalEffect
 import org.l2kserver.game.model.stats.BasicStats
 import org.l2kserver.game.model.stats.CombatStats
+import kotlin.math.abs
 
 /**
  * Game actor (npc, monster, player character, etc.)
@@ -59,25 +60,34 @@ interface ActorInstance: GameWorldObject {
 
     /** Check if actor is behind other actor */
     fun isBehind(other: ActorInstance): Boolean {
-        //If [this] is straight behind [other], delta will be equal to 0
-        val delta = (other.heading - other.position.headingTo(this.position) + 32768).toShort()
-        val tolerance = 8192 //45 degrees
+        if (position.x == other.position.x && position.y == other.position.y) return false
 
-        return -tolerance < delta && delta < tolerance
+        val deltaHeading = abs(other.position.headingTo(position).deltaTo(other.heading))
+        return deltaHeading >= BACK_BOUNDARY
     }
 
     /** Check if actor is on side of other actor */
     fun isOnSideOf(other: ActorInstance): Boolean {
-        //If [other] is headed directly to [this], delta will be equal to 0
-        val delta = (other.heading - other.position.headingTo(this.position)).toShort()
-        val tolerance = 8192 //45 degrees
+        if (position.x == other.position.x && position.y == other.position.y) return false
 
-        val isOnLeft = tolerance < delta && delta < 3 * tolerance
-        val isOnRight = -tolerance > delta && delta > -3 * tolerance
-
-        return isOnLeft || isOnRight
+        val deltaHeading = abs(other.position.headingTo(position).deltaTo(other.heading))
+        return deltaHeading in (FRONT_BOUNDARY + 1) ..< BACK_BOUNDARY
     }
 
     /** Is this actor dead */
     fun isDead() = this.currentHp <= 0
+
+    private companion object {
+        /** 45° in Heading units: 65536 / 8 */
+        private const val FRONT_BOUNDARY = 8192
+
+        /** 135° in Heading units: 65536 * 3 / 8 */
+        private const val BACK_BOUNDARY = 24576
+    }
+}
+
+/** Actors moving mode */
+enum class MoveType {
+    WALK,
+    RUN
 }

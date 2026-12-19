@@ -1,6 +1,9 @@
 package org.l2kserver.game.service
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.l2kserver.game.handler.dto.request.CreateCharacterRequest
 import org.l2kserver.game.handler.dto.request.DeleteCharacterRequest
 import org.l2kserver.game.handler.dto.request.RestoreCharacterRequest
@@ -46,7 +49,7 @@ import org.l2kserver.game.network.session.SessionContext
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sendTo
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.repository.PlayerCharacterRepository
 import org.l2kserver.game.repository.ShortcutRepository
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -76,7 +79,7 @@ class CharacterService(
     @param:Value($$"${characters.respawnMpRate}") private val respawnMpRate: Double
 ): AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /**
      * Launches a job that deletes characters when their deletion time has come and
@@ -136,6 +139,9 @@ class CharacterService(
                 )
             }
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             log.error(e) { "Error occurred while getting characters of user ${context.getAccountName()}" }
         }
     }
@@ -175,6 +181,9 @@ class CharacterService(
                 sendCharactersList()
             }
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             log.error(e) {
                 "Error occurred while creating character '${request.characterName}' at the account '$accountName'"
             }

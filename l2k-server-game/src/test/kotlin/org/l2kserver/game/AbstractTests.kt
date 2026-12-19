@@ -7,7 +7,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.l2kserver.game.data.characterclass.HumanFighter
 import org.l2kserver.game.domain.ItemEntity
 import org.l2kserver.game.model.session.AuthorizationKey
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.domain.PlayerCharacterTable
 import org.l2kserver.game.domain.ItemTable
 import org.l2kserver.game.domain.ShortcutTable
@@ -111,7 +111,7 @@ abstract class AbstractTests {
     }
 
     protected fun createTestSessionContext(accountName: String): SessionContext {
-        val context = SessionContext(Random.nextInt())
+        val context = SessionContext(Random.nextInt(), "localhost")
         context.setAccountName(accountName)
         context.setAuthorizationKey(createRandomAuthorizationKey())
 

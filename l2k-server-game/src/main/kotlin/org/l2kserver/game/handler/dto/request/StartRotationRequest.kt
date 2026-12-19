@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import org.l2kserver.game.model.actor.position.Heading
 import java.nio.ByteBuffer
 
-const val START_ROTATION_REQUEST_PACKET_ID: UByte = 74u
-
 /**
  * Request to rotate character (by arrows when not moving)
  *
@@ -16,11 +14,14 @@ data class StartRotationRequest(
     val rotationDirection: RotationDirection
 ) : RequestPacket {
 
-    constructor(data: ByteBuffer) : this(
-        currentHeading = Heading(data.getInt()),
-        rotationDirection = data.getInt().toRotationDirection()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 74u
 
+        override fun fromBytes(data: ByteBuffer) = StartRotationRequest(
+            currentHeading = Heading(data.getInt()),
+            rotationDirection = data.getInt().toRotationDirection()
+        )
+    }
 }
 
 enum class RotationDirection(val value: Int) {

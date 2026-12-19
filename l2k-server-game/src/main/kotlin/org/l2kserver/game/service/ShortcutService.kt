@@ -1,11 +1,11 @@
 package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.request.DeleteShortcutRequest
 import org.l2kserver.game.handler.dto.request.CreateShortcutRequest
 import org.l2kserver.game.handler.dto.response.CreateShortcutResponse
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.model.actor.character.ShortcutType
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sessionContext
@@ -18,7 +18,7 @@ class ShortcutService(
     private val shortcutRepository: ShortcutRepository
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     suspend fun registerShortcut(request: CreateShortcutRequest) = suspendTransaction {
         val character = gameWorld.findCharacterById(sessionContext().getCharacterId())

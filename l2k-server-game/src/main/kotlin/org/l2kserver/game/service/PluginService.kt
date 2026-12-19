@@ -1,6 +1,6 @@
 package org.l2kserver.game.service
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.utils.PluginLoader
 import org.springframework.boot.context.event.ApplicationStartedEvent
 import org.springframework.context.event.EventListener
@@ -14,7 +14,7 @@ class PluginService(
     private val pluginLoader: PluginLoader
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     @EventListener(ApplicationStartedEvent::class)
     fun invokePlugins() {

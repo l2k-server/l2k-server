@@ -2,8 +2,6 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val USER_COMMAND_REQUEST_PACKET_ID: UByte = 170u
-
 /**
  * Request to execute user command
  *
@@ -12,7 +10,11 @@ const val USER_COMMAND_REQUEST_PACKET_ID: UByte = 170u
 data class UserCommandRequest(
     val command: UserCommand
 ): RequestPacket {
-    constructor(data: ByteBuffer) : this(UserCommand.byId(data.getInt()))
+
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 170u
+        override fun fromBytes(data: ByteBuffer) = UserCommandRequest(UserCommand.byId(data.getInt()))
+    }
 }
 
 @Suppress("MagicNumber")

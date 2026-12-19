@@ -11,7 +11,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.slf4j.MDCContext
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.model.actor.Intention
 import org.l2kserver.game.model.actor.MutableActorInstance
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
@@ -31,7 +31,7 @@ class IntentionExecutorService(
     private val actionService: ActionService
 ) {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     /** Storage for listeners of actor intentions. Key - actor ID, value - listening job */
     private val intentionListeners = ConcurrentHashMap<Int, Job>()

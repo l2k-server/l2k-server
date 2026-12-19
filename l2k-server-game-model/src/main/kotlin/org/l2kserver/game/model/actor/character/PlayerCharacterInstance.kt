@@ -4,7 +4,6 @@ import org.l2kserver.game.model.actor.ActorInstance
 import org.l2kserver.game.model.actor.position.Position
 import org.l2kserver.game.model.actor.position.Heading
 import org.l2kserver.game.model.actor.MoveType
-import org.l2kserver.game.model.actor.Posture
 import org.l2kserver.game.model.actor.CollisionBox
 import org.l2kserver.game.model.item.ItemInstance
 import org.l2kserver.game.model.stats.BasicStats
@@ -86,3 +85,33 @@ interface PlayerCharacterInstance: ActorInstance {
 
     val resurrectionIsPending: Boolean
 }
+
+enum class Gender {
+    MALE,
+    FEMALE
+}
+
+/** Player's PvP state */
+enum class PvpState {
+    /** Player is not in PvP */
+    NOT_IN_PVP,
+
+    /** Player is in PvP */
+    PVP,
+
+    /** Player's PvP state is going to end (blinking violet name) */
+    PVP_ENDING
+}
+
+/** Player character posture - sitting, standing or lying(fake death) */
+enum class Posture {
+    /** Player is sitting */
+    SITTING,
+
+    /** Player is standing */
+    STANDING,
+
+    /** Player is lying (fake death) */
+    LYING
+}
+

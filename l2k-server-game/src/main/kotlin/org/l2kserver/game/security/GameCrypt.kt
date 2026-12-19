@@ -14,6 +14,7 @@ class GameCrypt {
     private val outKey = initialKey.clone()
 
     //Initial Response should not be encrypted
+    @Volatile
     private var enabled = false
 
     /**

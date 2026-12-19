@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import java.nio.ByteBuffer
 import org.l2kserver.game.model.actor.position.Position
 
-const val DROP_ITEM_REQUEST_PACKET_ID: UByte = 18u
-
 /**
  * Request to drop item on the ground
  *
@@ -18,18 +16,21 @@ data class DropItemRequest(
     val position: Position
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        itemId = data.getInt(),
-        amount = data.getInt(),
-        position = Position(
-            data.getInt(),
-            data.getInt(),
-            data.getInt()
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 18u
+
+        override fun fromBytes(data: ByteBuffer) = DropItemRequest(
+            itemId = data.getInt(),
+            amount = data.getInt(),
+            position = Position(
+                data.getInt(),
+                data.getInt(),
+                data.getInt()
+            )
         )
-    )
+    }
 
     init {
         require(amount > 0) { "Items amount should be more than zero" }
     }
-
 }

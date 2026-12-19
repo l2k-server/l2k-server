@@ -3,8 +3,6 @@ package org.l2kserver.game.handler.dto.request
 import org.l2kserver.game.model.actor.character.ShortcutType
 import java.nio.ByteBuffer
 
-const val REGISTER_SHORTCUT_REQUEST_PACKET_ID: UByte = 51u
-
 /**
  * Request to register new shortcut
  *
@@ -18,9 +16,14 @@ data class CreateShortcutRequest(
     val index: Int,
     val shortcutActionId: Int
 ): RequestPacket {
-    constructor(data: ByteBuffer): this(
-        type = ShortcutType.byId(data.getInt()),
-        index = data.getInt(),
-        shortcutActionId = data.getInt()
-    )
+
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 51u
+
+        override fun fromBytes(data: ByteBuffer) = CreateShortcutRequest(
+            type = ShortcutType.byId(data.getInt()),
+            index = data.getInt(),
+            shortcutActionId = data.getInt()
+        )
+    }
 }

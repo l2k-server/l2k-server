@@ -1,6 +1,6 @@
 package org.l2kserver.game.utils
 
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.plugin.api.L2kGameServerPlugin
 import org.springframework.stereotype.Component
 import java.io.File
@@ -15,7 +15,7 @@ private const val PLUGIN_DIR = "plugins"
 @Component
 object PluginLoader {
 
-    private val log = logger()
+    private val log = KotlinLogging.logger(javaClass.name)
 
     val plugins: List<L2kGameServerPlugin>
 

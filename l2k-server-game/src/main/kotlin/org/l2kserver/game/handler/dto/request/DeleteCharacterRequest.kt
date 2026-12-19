@@ -2,8 +2,6 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val DELETE_CHARACTER_REQUEST_PACKET_ID: UByte = 12u
-
 /**
  * Request to delete a character
  *
@@ -13,8 +11,9 @@ data class DeleteCharacterRequest(
     val characterSlot: Int
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        characterSlot = data.getInt()
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 12u
+        override fun fromBytes(data: ByteBuffer) = DeleteCharacterRequest(characterSlot = data.getInt())
+    }
 
 }

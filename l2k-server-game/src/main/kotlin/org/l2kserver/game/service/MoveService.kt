@@ -8,7 +8,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.request.MoveRequest
 import org.l2kserver.game.handler.dto.request.StartRotationRequest
 import org.l2kserver.game.handler.dto.request.StopRotationRequest
@@ -31,7 +31,7 @@ import org.l2kserver.game.model.actor.MutableActorInstance
 import org.l2kserver.game.model.actor.character.PlayerCharacterInstance
 import org.l2kserver.game.network.session.send
 import org.l2kserver.game.network.session.sessionContext
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.model.time.GameTime
 import org.l2kserver.game.utils.withDelay
 
@@ -48,7 +48,7 @@ class MoveService(
     override val gameWorld: GameWorld
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /** Handle request to move character to some destination point */
     suspend fun moveCharacter(request: MoveRequest) {
@@ -193,28 +193,25 @@ class MoveService(
     // (but not when moving to point)
 
     // Client shows turning by itself, so there is no need to send some responses here
-    suspend fun launchTurning(actor: MutableActorInstance, targetPosition: Position) =
-        CoroutineScope(currentCoroutineContext()).launch {
-            if (actor is PlayerCharacterInstance) log.debug {
-                "Started turning '$actor' to target position '$targetPosition'"
-            }
+    suspend fun launchTurning(
+        actor: MutableActorInstance,
+        targetPosition: Position
+    ) = CoroutineScope(currentCoroutineContext()).launch {
+        if (actor is PlayerCharacterInstance) log.debug {
+            "Started turning '$actor' to target position '$targetPosition'"
+        }
 
-            val newHeading = actor.position.headingTo(targetPosition)
+        val newHeading = actor.position.headingTo(targetPosition)
+        while (isActive && actor.heading != newHeading) withDelay {
+            val deltaHeading = newHeading.deltaTo(actor.heading)
+            val rotation = if (deltaHeading > 0)
+                minOf((ROTATE_SPEED_PER_SEC / 1000 * GameTime.MILLIS_IN_TICK), deltaHeading)
+            else maxOf((-ROTATE_SPEED_PER_SEC / 1000 * GameTime.MILLIS_IN_TICK), deltaHeading)
 
-            while (isActive && actor.heading != newHeading) withDelay {
-                suspendTransaction {
-                    val deltaHeading = (newHeading - actor.heading).toShort().toInt()
-
-                    val rotation = if (deltaHeading > 0)
-                        minOf((ROTATE_SPEED_PER_SEC / 1000 * GameTime.MILLIS_IN_TICK), deltaHeading)
-                    else maxOf((-ROTATE_SPEED_PER_SEC / 1000 * GameTime.MILLIS_IN_TICK), deltaHeading)
-
-                    actor.heading += rotation
-                }
-
-            }
-            log.trace { "Successfully turned '$actor' to target position '$targetPosition'" }
-        } 
+            actor.heading += rotation
+        }
+        log.trace { "Successfully turned '$actor' to target position '$targetPosition'" }
+    }
 
     /** Teleports [actor] to [targetPosition] */
     suspend fun teleport(actor: MutableActorInstance, targetPosition: Position) {

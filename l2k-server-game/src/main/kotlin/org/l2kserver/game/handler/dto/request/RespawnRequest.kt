@@ -2,15 +2,17 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val RESPAWN_REQUEST_PACKET_ID: UByte = 109u
-
 /**
  * Request to respawn dead character
  *
  * @property respawnAt Where should be this character respawned
  */
 data class RespawnRequest(val respawnAt: RespawnAt): RequestPacket {
-    constructor(data: ByteBuffer): this(RespawnAt.getRespawnPointById(data.getInt()))
+
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 109u
+        override fun fromBytes(data: ByteBuffer) = RespawnRequest(RespawnAt.getRespawnPointById(data.getInt()))
+    }
 }
 
 enum class RespawnAt {

@@ -8,11 +8,11 @@ import org.l2kserver.game.model.actor.position.Position
 import org.l2kserver.game.model.actor.ActorInstance
 import org.l2kserver.game.model.actor.MutableActorInstance
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
-import org.l2kserver.game.model.actor.Posture
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.l2kserver.game.network.session.sendTo
 import io.github.oshai.kotlinlogging.KLogger
 import org.l2kserver.game.extensions.model.actor.toInfoResponse
+import org.l2kserver.game.model.actor.character.Posture
 import org.springframework.beans.factory.annotation.Value
 import kotlin.collections.minus
 

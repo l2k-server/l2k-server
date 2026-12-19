@@ -60,4 +60,4 @@ fun ItemInstance.canBeEnchantedBy(scroll: EnchantScrollInstanceImpl): Boolean {
     }
 }
 
-val ItemInstance.canBeSold: Boolean get() = this.isEquipped || !this.isSellable
+val ItemInstance.canBeSold: Boolean get() = !this.isEquipped && this.isSellable

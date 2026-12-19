@@ -5,8 +5,8 @@ import org.l2kserver.game.extensions.putUByte
 import org.l2kserver.game.extensions.putUShort
 import org.l2kserver.game.extensions.putUTF16String
 import org.l2kserver.game.extensions.toInt
-import org.l2kserver.game.model.store.ItemInInventory
-import org.l2kserver.game.model.store.ItemOnSale
+import org.l2kserver.game.model.trade.ItemInInventory
+import org.l2kserver.game.model.trade.ItemOnSale
 import kotlin.collections.forEach
 
 private const val ITEM_LIST_FOR_PRIVATE_STORE_SELL_RESPONSE_PACKET_ID: UByte = 154u

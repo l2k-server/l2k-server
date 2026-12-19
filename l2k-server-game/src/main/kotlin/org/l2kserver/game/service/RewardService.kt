@@ -2,7 +2,7 @@ package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.configuration.properties.LevelProperties
-import org.l2kserver.game.extensions.logger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.handler.dto.response.FullCharacterResponse
 import org.l2kserver.game.handler.dto.response.PvPStatusResponse
 import org.l2kserver.game.handler.dto.response.SocialActionResponse
@@ -19,7 +19,7 @@ import org.l2kserver.game.model.actor.npc.NpcInstance
 import org.l2kserver.game.model.actor.npc.NpcState
 import org.l2kserver.game.utils.withChance
 import org.l2kserver.game.network.session.sendTo
-import org.l2kserver.game.repository.GameWorld
+import org.l2kserver.game.state.GameWorld
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import kotlin.collections.component1
@@ -47,7 +47,7 @@ class RewardService(
     @param:Value($$"${reward.overhitMaxExpBonus}") private val overhitMaxExpBonus: Double
 ) : AbstractService() {
 
-    override val log = logger()
+    override val log = KotlinLogging.logger(javaClass.name)
 
     /** Gives [exp] and [sp] to character, reduces his karma, and manages LevelUp (if needed) */
     suspend fun giveExpAndSp(

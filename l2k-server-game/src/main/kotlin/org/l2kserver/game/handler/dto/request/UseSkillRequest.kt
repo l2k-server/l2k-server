@@ -2,8 +2,6 @@ package org.l2kserver.game.handler.dto.request
 
 import java.nio.ByteBuffer
 
-const val USE_SKILL_REQUEST_PACKET_ID: UByte = 47u
-
 /**
  * Request to use skill
  *
@@ -17,10 +15,13 @@ data class UseSkillRequest(
     val holdPosition: Boolean = false
 ): RequestPacket {
 
-    constructor(data: ByteBuffer): this(
-        skillId = data.getInt(),
-        forced = data.getInt() != 0,
-        holdPosition = data.get().toInt() != 0
-    )
+    companion object: RequestPacket.Factory {
+        override val requestPacketId: UByte = 47u
 
+        override fun fromBytes(data: ByteBuffer) = UseSkillRequest(
+            skillId = data.getInt(),
+            forced = data.getInt() != 0,
+            holdPosition = data.get().toInt() != 0
+        )
+    }
 }

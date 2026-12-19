@@ -13,7 +13,7 @@ import kotlin.random.Random
  */
 class WarriorAi(private val self: NpcInstance, private val wanderingDistance: Int): NpcAi {
 
-    override fun onTick(events: MutableList<AiEvent>): MutableList<AiDesire> {
+    override fun onTick(events: List<AiEvent>): MutableList<AiDesire> {
         val desires = ArrayList<AiDesire>()
 
         // 1% chance to start wandering

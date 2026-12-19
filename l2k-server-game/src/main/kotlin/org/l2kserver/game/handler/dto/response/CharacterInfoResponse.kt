@@ -6,7 +6,7 @@ import org.l2kserver.game.extensions.putUByte
 import org.l2kserver.game.extensions.toByte
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.model.actor.MoveType
-import org.l2kserver.game.model.actor.Posture
+import org.l2kserver.game.model.actor.character.Posture
 import kotlin.math.roundToInt
 
 private const val CHARACTER_INFO_RESPONSE_PACKET_ID: UByte = 3u

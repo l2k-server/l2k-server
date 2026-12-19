@@ -18,20 +18,17 @@ open class SystemMessageResponse private constructor(
 
     companion object {
 
-        fun youHavePurchased(item: ItemInstance, sellerName: String, amount: Int) =
-            if (item.isStackable)
-                YouHavePurchasedStackable(sellerName, item, amount)
-            else if (!item.isStackable && item.enchantLevel > 0)
-                YouHavePurchasedEnchanted(sellerName, item)
-            else
-                YouHavePurchasedNonStackable(sellerName, item)
+        fun youHavePurchased(item: ItemInstance, sellerName: String, amount: Int) = when {
+            item.isStackable -> YouHavePurchasedStackable(sellerName, item, amount)
+            !item.isStackable && item.enchantLevel > 0 -> YouHavePurchasedEnchanted(sellerName, item)
+            else -> YouHavePurchasedNonStackable(sellerName, item)
+        }
 
-        fun otherHasPurchased(customerName: String, item: ItemInstance, amount: Int) =
-            if (item.isStackable) OtherHasPurchasedStackable(customerName, item, amount)
-            else if (!item.isStackable && item.enchantLevel > 0)
-                OtherHasPurchasedEnchanted(customerName, item)
-            else
-                OtherHasPurchasedNonStackable(customerName, item)
+        fun otherHasPurchased(customerName: String, item: ItemInstance, amount: Int) = when {
+            item.isStackable -> OtherHasPurchasedStackable(customerName, item, amount)
+            !item.isStackable && item.enchantLevel > 0 -> OtherHasPurchasedEnchanted(customerName, item)
+            else -> OtherHasPurchasedNonStackable(customerName, item)
+        }
     }
 
     /** Custom system message */
@@ -188,6 +185,41 @@ open class SystemMessageResponse private constructor(
         val sellerName: String, val item: ItemInstance, val amount: Int
     ): SystemMessageResponse(systemMessageId = 561, sellerName, item, amount)
 
+    /** Message: "You are already trading with someone." */
+    data object YouAreAlreadyTrading: SystemMessageResponse(systemMessageId = 142)
+
+    /** Message: You have requested a trade with [partnerName] */
+    data class YouHaveRequestedTrade(val partnerName: String): SystemMessageResponse(
+        systemMessageId = 118, partnerName
+    )
+
+    /** Message: [partnerName] has denied your request to trade. */
+    data class DeniedTradeRequest(val partnerName: String): SystemMessageResponse(
+        systemMessageId = 119, partnerName
+    )
+
+    /** Message: You begin trading with [partnerName]. */
+    data class YouBeginTrading(val partnerName: String): SystemMessageResponse(
+        systemMessageId = 120, partnerName
+    )
+
+    /** Message: [partnerName] has confirmed the trade. */
+    data class ConfirmedTrade(val partnerName: String): SystemMessageResponse(
+        systemMessageId = 121, partnerName
+    )
+
+    /** Message: Your trade is successful. */
+    data object TradeSuccessful: SystemMessageResponse(systemMessageId = 123)
+
+    /** Message: [partnerName] has canceled the trade. */
+    data class CancelledTrade(val partnerName: String): SystemMessageResponse(
+        systemMessageId = 124, partnerName
+    )
+    /** Message: [characterName] is busy. Please try again later. */
+    data class IsBusy(val characterName: String): SystemMessageResponse(
+        systemMessageId = 153, characterName
+    )
+
     /**
      * If item was not enchanted before - message: "Your [item] has been successfully enchanted.",
      * if it already was - "Your +[Item.enchantLevel][item] has been successfully enchanted."
@@ -271,12 +303,13 @@ open class SystemMessageResponse private constructor(
 
     /** Message: [value] MP has been restored. (by [healerName]) */
     data class MpRestored(val value: Int, val healerName: String? = null): SystemMessageResponse(
-        systemMessageId = if (healerName == null) 1068 else 1069,
-        healerName, value
+        systemMessageId = if (healerName == null) 1068 else 1069, healerName, value
     )
 
     /** Message: You have learned [skill] */
-    data class LearnedSkill(val skill: SkillInstance): SystemMessageResponse(systemMessageId = 277, skill)
+    data class LearnedSkill(val skill: SkillInstance): SystemMessageResponse(
+        systemMessageId = 277, skill
+    )
 
     /** Message: Resurrection has already been proposed. */
     data object ResurrectionAlreadyProposed: SystemMessageResponse(systemMessageId = 1513)
@@ -314,10 +347,8 @@ open class SystemMessageResponse private constructor(
         }
     }
 
-    override fun toString(): String {
-        return "SystemMessageResponse(id=$systemMessageId, placeholders=${placeholders.contentToString()})"
-    }
-
+    override fun toString() =
+        "SystemMessageResponse(id=$systemMessageId, placeholders=${placeholders.contentToString()})"
 }
 
 private object PlaceholderType {

@@ -6,7 +6,7 @@ import org.l2kserver.game.extensions.toInt
 import org.l2kserver.game.model.actor.character.PlayerCharacterInstance
 import org.l2kserver.game.model.actor.character.PvpState
 
-private const val RELATION_CHANGED_RESPONSE_PACKET_ID: UByte = 206u
+private const val PVP_STATUS_RESPONSE_PACKET_ID: UByte = 206u
 
 /**
  * This packet contains information about PVP relation of character with [characterId] to the packet addressee
@@ -31,7 +31,7 @@ data class PvPStatusResponse(
     )
 
     override val data = littleEndianByteArray {
-        putUByte(RELATION_CHANGED_RESPONSE_PACKET_ID)
+        putUByte(PVP_STATUS_RESPONSE_PACKET_ID)
         putInt(characterId)
         putInt(0) //TODO Relation calculation
         putInt(isEnemy.toInt())

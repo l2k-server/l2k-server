@@ -32,13 +32,13 @@ Both servers use Testcontainers for dev launch, so Docker must be installed and 
 ##### 1. Launch Login Server
 
 ```bat
-gradlew launchTestLoginServer
+gradlew launchDevLoginServer
 ```
 
 ##### 2. Launch Game Server
 
 ```bat
-gradlew launchTestGameServer
+gradlew launchDevGameServer
 ```
 
 Login server will start at 2106 port.

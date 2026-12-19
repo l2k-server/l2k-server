@@ -1,16 +1,16 @@
 package org.l2kserver.game.extensions.model.store
 
-import org.l2kserver.game.handler.dto.request.RequestedToSellItem
-import org.l2kserver.game.handler.dto.request.RequestedToSellToPrivateStoreItem
 import org.l2kserver.game.handler.dto.response.PrivateStoreBuySetMessageResponse
 import org.l2kserver.game.handler.dto.response.PrivateStoreSellSetMessageResponse
 import org.l2kserver.game.handler.dto.response.ResponsePacket
 import org.l2kserver.game.handler.dto.response.ShowPrivateStoreBuyResponse
 import org.l2kserver.game.handler.dto.response.ShowPrivateStoreSellResponse
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
-import org.l2kserver.game.model.store.ItemInWishList
-import org.l2kserver.game.model.store.PrivateStore
-import org.l2kserver.game.model.store.ItemOnSale
+import org.l2kserver.game.model.item.RequestedToSellItem
+import org.l2kserver.game.model.item.RequestedToSellToPrivateStoreItem
+import org.l2kserver.game.model.trade.ItemInWishList
+import org.l2kserver.game.model.trade.PrivateStore
+import org.l2kserver.game.model.trade.ItemOnSale
 import kotlin.Int
 
 /**

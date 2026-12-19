@@ -21,11 +21,12 @@ val inGameSessionsMap = ConcurrentHashMap<Int, SessionContext>()
  * Coroutine context with session data
  *
  * @property sessionId Session identifier
+ * @property remoteAddress IP and port of the client
  * @property accountName Name of the player's account
  * @property authorizationKey Authorization key (given from Login Server)
  * @property characterId Selected character's id
  */
-class SessionContext(val sessionId: Int) : CoroutineContext.Element, Closeable {
+class SessionContext(val sessionId: Int, val remoteAddress: String) : CoroutineContext.Element, Closeable {
 
     companion object Key : CoroutineContext.Key<SessionContext>, Iterable<SessionContext> by sessionsMap.values {
 
