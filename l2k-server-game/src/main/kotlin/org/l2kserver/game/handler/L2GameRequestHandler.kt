@@ -53,6 +53,7 @@ import org.l2kserver.game.handler.dto.request.StartRotationRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreBuySellToRequest
 import org.l2kserver.game.handler.dto.request.StopRotationRequest
 import org.l2kserver.game.handler.dto.request.TradeApproveRequest
+import org.l2kserver.game.handler.dto.request.TradeConfirmRequest
 import org.l2kserver.game.handler.dto.request.UseItemRequest
 import org.l2kserver.game.handler.dto.request.UseSkillRequest
 import org.l2kserver.game.handler.dto.request.UserCommandRequest
@@ -106,6 +107,7 @@ class L2GameRequestHandler(
             is DeleteCharacterRequest -> characterService.deleteCharacter(request)
             is RestoreCharacterRequest -> characterService.restoreCharacter(request)
             is SelectCharacterRequest -> characterService.selectCharacter(request)
+
             is EnterWorldRequest -> characterService.enterWorld()
             is LogoutRequest -> characterService.exitGame()
             is RestartRequest -> characterService.exitToCharactersMenu()
@@ -147,8 +149,9 @@ class L2GameRequestHandler(
             is SkillListRequest -> skillService.getSkillList()
             is UseSkillRequest -> skillService.useSkill(request)
 
-            is TradeRequest -> tradeService.startExchanging(request)
+            is TradeRequest -> tradeService.requestExchange(request)
             is TradeApproveRequest -> tradeService.approveTrade(request)
+            is TradeConfirmRequest -> tradeService.confirmTrade(request)
 
             is PrivateStoreSellItemListRequest -> privateStoreService.getItemsForPrivateStoreSell()
             is PrivateStoreSellStartRequest -> privateStoreService.startPrivateStoreSell(request)

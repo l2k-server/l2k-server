@@ -66,6 +66,7 @@ class CharacterService(
     private val moveService: MoveService,
     private val intentionExecutorService: IntentionExecutorService,
     private val itemService: ItemService,
+    private val tradeService: TradeService,
 
     private val playerCharacterRepository: PlayerCharacterRepository,
     private val shortcutRepository: ShortcutRepository,
@@ -403,6 +404,7 @@ class CharacterService(
                 return false
             }
 
+            tradeService.cancelTrade(character)
             itemService.clearEnchantSession(character)
             asyncTaskService.cancelActionByActorId(character.id)
             intentionExecutorService.disableIntentionQueueListener(character.id)

@@ -26,7 +26,7 @@ interface Item: GameData {
     override val id: Int
     val name: String
     val type: ItemType get() = NonEquippableItemType
-    val group: ItemGroup get() = ItemGroup.ETC
+    val category: ItemCategory get() = ItemCategory.ETC
     val popupHintType: PopupHintType get() = PopupHintType.OTHER
     val grade: Grade get() = Grade.NO_GRADE
     val weight: Int
@@ -109,14 +109,14 @@ abstract class Spiritshot: Shot {
 abstract class Armor: EquippableItem, Crystallizable {
     abstract override val type: ArmorType
 
-    final override val group = ItemGroup.ARMOR
+    final override val category = ItemCategory.ARMOR
     final override val popupHintType = PopupHintType.ARMOR
 }
 
 abstract class Jewelry: EquippableItem, Crystallizable {
     abstract override val type: JewelryType
 
-    final override val group = ItemGroup.WEAPON_OR_JEWELRY
+    final override val category = ItemCategory.WEAPON_OR_JEWELRY
     final override val popupHintType = PopupHintType.JEWELRY
 }
 
@@ -131,12 +131,12 @@ abstract class Weapon: EquippableItem, Crystallizable {
     open val consumes: ConsumableItem? get() = null
     open val manaCost: Int get() = 0
 
-    final override val group = ItemGroup.WEAPON_OR_JEWELRY
+    final override val category = ItemCategory.WEAPON_OR_JEWELRY
     final override val popupHintType = PopupHintType.WEAPON
 }
 
 /** Some item group. I don't know what does it affect ¯\_(ツ)_/¯ */
-enum class ItemGroup(val id: Int) {
+enum class ItemCategory(val id: Int) {
     WEAPON_OR_JEWELRY(id = 0),
     ARMOR(id = 1),
     ETC(id = 4)

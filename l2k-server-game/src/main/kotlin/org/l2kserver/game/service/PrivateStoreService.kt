@@ -5,7 +5,6 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.extensions.allUniqueBy
-import org.l2kserver.game.extensions.model.item.canBeSold
 import org.l2kserver.game.extensions.model.item.toItemInstance
 import org.l2kserver.game.extensions.model.item.toItemInInventory
 import org.l2kserver.game.extensions.model.item.toItemInWishList
@@ -32,6 +31,7 @@ import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.model.item.ItemInstance
 import org.l2kserver.game.model.item.RequestedToSellItem
 import org.l2kserver.game.model.item.RequestedToSellToPrivateStoreItem
+import org.l2kserver.game.model.item.canBeSold
 import org.l2kserver.game.model.trade.ItemInWishList
 import org.l2kserver.game.model.trade.ItemOnSale
 import org.l2kserver.game.model.trade.PrivateStore

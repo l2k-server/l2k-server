@@ -33,6 +33,7 @@ import org.l2kserver.login.security.CryptUtils
 import org.l2kserver.login.utils.IdUtils
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import java.io.EOFException
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 import java.util.concurrent.Executors
@@ -96,8 +97,10 @@ class L2LoginTcpServer(
                         sendChannel.writeFully(handler.handle(sessionId, request).getEncryptedData(blowfishKey))
                     }
                 } catch (_: ClosedReceiveChannelException) {
+                } catch (_: EOFException) {
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    if (e is CancellationException) ensureActive()
                     log.error(e) { "An error occurred on handling connection with ${socket.remoteAddress}" }
                 } finally {
                     log.info { "Disconnected ${socket.remoteAddress}" }

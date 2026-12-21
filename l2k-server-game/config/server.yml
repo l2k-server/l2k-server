@@ -9,9 +9,9 @@ server.name: Gameserver-1
 # Default: 7777
 server.port: 7777
 
-# Timeout of reading incoming packets
+# Timeout of reading incoming and sending outcoming packets (ms)
 # Default: 1000
-server.readTimeout: 1000
+server.timeout: 1000
 
 # API protocol version. For Interlude chronicles default is 746
 server.protocolVersion: 746

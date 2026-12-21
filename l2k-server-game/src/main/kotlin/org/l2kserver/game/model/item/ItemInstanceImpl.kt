@@ -26,7 +26,7 @@ open class ItemInstanceImpl(entity: ItemEntity, template: Item): ItemInstance {
     override val isStackable = template.isStackable
 
     override val popUpHintType = template.popupHintType
-    override val group = template.group
+    override val category = template.category
 
     override fun toString() = "Item(name=$name id=$id amount=$amount)"
 }

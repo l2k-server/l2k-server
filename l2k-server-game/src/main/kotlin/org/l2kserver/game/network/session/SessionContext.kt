@@ -119,8 +119,7 @@ fun sessionContextOf(characterId: Int) = inGameSessionsMap[characterId]
 
 /** Sends [response] to the current session owner. If no SessionContext found - does nothing */
 suspend inline fun send(response:() -> ResponsePacket) = currentCoroutineContext()[SessionContext]
-    ?.responseChannel
-    ?.send(response())
+    ?.responseChannel?.send(response())
 
 /** Sends [response] to character with id = [addresseeCharacterId]. If no characters session found, does nothing */
 suspend inline fun sendTo(addresseeCharacterId: Int, response:() -> ResponsePacket) =

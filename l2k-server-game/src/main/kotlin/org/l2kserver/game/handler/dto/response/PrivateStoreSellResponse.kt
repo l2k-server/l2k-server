@@ -39,7 +39,7 @@ data class ItemListForPrivateStoreSellResponse(
 
         putInt(itemsInInventory.size)
         itemsInInventory.forEach { itemInInventory ->
-            putInt(itemInInventory.categoryId)
+            putInt(itemInInventory.popupHintTypeId)
             putInt(itemInInventory.itemId)
             putInt(itemInInventory.templateId)
             putInt(itemInInventory.amount)

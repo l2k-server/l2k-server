@@ -108,7 +108,7 @@ data class ItemInWishList(
  * @property amount Amount of items
  * @property price Price of item in server game data
  * @property equippableAt slot to equip
- * @property categoryId item category id
+ * @property popupHintTypeId item category id
  */
 data class ItemInInventory(
     val itemId: Int,
@@ -117,5 +117,5 @@ data class ItemInInventory(
     val amount: Int,
     val price: Int,
     val equippableAt: Slot?,
-    val categoryId: Int
+    val popupHintTypeId: Int
 )

@@ -19,7 +19,7 @@ import org.l2kserver.game.model.stats.CombatStats
  * @property isDestroyable If true, this item can be destroyed
  * @property isExchangeable If true, this item can be exchanged with other players
  * @property popUpHintType Type of popup hint to be displayed on this item icon hover
- * @property group Item group (I don't know what does it affect ¯\_(ツ)_/¯)
+ * @property category Item group (I don't know what does it affect ¯\_(ツ)_/¯)
  */
 interface ItemInstance {
     val id: Int
@@ -39,11 +39,14 @@ interface ItemInstance {
     val isDestroyable: Boolean
     val isExchangeable: Boolean
     val isStackable: Boolean
-    val popUpHintType: PopupHintType
-    val group: ItemGroup
+    val popUpHintType: PopupHintType //type1 at L2J
+    val category: ItemCategory //type2 at L2J
 
     val isEquipped: Boolean get() = equippedAt != null
 }
+
+inline val ItemInstance.canBeSold: Boolean get() = !this.isEquipped && this.isSellable
+inline val ItemInstance.canBeExchanged: Boolean get() = !this.isEquipped && this.isExchangeable
 
 /**
  * In-game item instance, that can be equipped

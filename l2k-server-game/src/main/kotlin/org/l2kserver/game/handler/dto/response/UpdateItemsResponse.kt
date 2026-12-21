@@ -44,7 +44,7 @@ data class UpdateItemsResponse private constructor(
 
             operations.forEach {
                 putShort(it.operation.id.toShort())
-                putShort(it.item.group.id.toShort())
+                putShort(it.item.category.id.toShort())
                 putInt(it.item.id)
                 putInt(it.item.templateId)
                 putInt(it.item.amount)

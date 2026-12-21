@@ -4,14 +4,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.l2kserver.game.AbstractTests
+import org.l2kserver.game.data.item.weapon.DemonSplinter
+import org.l2kserver.game.data.item.weapon.HeavensDivider
 import org.l2kserver.game.data.npc.FatDummyGremlin
 import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.extensions.toSpawnPosition
 import org.l2kserver.game.handler.dto.request.TradeApproveRequest
+import org.l2kserver.game.handler.dto.request.TradeConfirmRequest
 import org.l2kserver.game.handler.dto.request.TradeRequest
 import org.l2kserver.game.handler.dto.response.ActionFailedResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
+import org.l2kserver.game.handler.dto.response.TradeFinishedResponse
+import org.l2kserver.game.handler.dto.response.TradePartnerConfirmed
 import org.l2kserver.game.handler.dto.response.TradeRequestResponse
+import org.l2kserver.game.handler.dto.response.TradeStartResponse
 import org.l2kserver.game.model.actor.npc.NpcRegistry
 import org.l2kserver.game.model.trade.TradeSession
 import org.l2kserver.game.network.session.sessionContextOf
@@ -49,7 +55,7 @@ class TradeServiceTests @Autowired constructor(
         tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
 
         // when:
-        withContext(firstContext) { tradeService.startExchanging(TradeRequest(thirdCharacter.id)) }
+        withContext(firstContext) { tradeService.requestExchange(TradeRequest(thirdCharacter.id)) }
 
         // then:
         // Error is sent to initiator
@@ -68,7 +74,7 @@ class TradeServiceTests @Autowired constructor(
         val context = sessionContextOf(character.id)!!
 
         // when:
-        withContext(context) { tradeService.startExchanging(TradeRequest(character.id + 1)) }
+        withContext(context) { tradeService.requestExchange(TradeRequest(character.id + 1)) }
 
         // then:
         // Error is sent to initiator
@@ -88,7 +94,7 @@ class TradeServiceTests @Autowired constructor(
             spawnPosition = character.position.toSpawnPosition()
         )
         // when:
-        withContext(firstContext) { tradeService.startExchanging(TradeRequest(target.id)) }
+        withContext(firstContext) { tradeService.requestExchange(TradeRequest(target.id)) }
 
         // then:
         // Error is sent to initiator
@@ -103,7 +109,7 @@ class TradeServiceTests @Autowired constructor(
         val firstContext = sessionContextOf(character.id)!!
 
         // when:
-        withContext(firstContext) { tradeService.startExchanging(TradeRequest(character.id)) }
+        withContext(firstContext) { tradeService.requestExchange(TradeRequest(character.id)) }
 
         // then:
         // Error is sent to initiator
@@ -128,7 +134,7 @@ class TradeServiceTests @Autowired constructor(
         tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
 
         // when:
-        withContext(thirdContext) { tradeService.startExchanging(TradeRequest(firstCharacter.id)) }
+        withContext(thirdContext) { tradeService.requestExchange(TradeRequest(firstCharacter.id)) }
 
         // then:
         // Error is sent to initiator
@@ -150,7 +156,7 @@ class TradeServiceTests @Autowired constructor(
         val secondContext = sessionContextOf(secondCharacter.id)!!
 
         // when:
-        withContext(firstContext) { tradeService.startExchanging(TradeRequest(secondCharacter.id)) }
+        withContext(firstContext) { tradeService.requestExchange(TradeRequest(secondCharacter.id)) }
 
         // then:
         // SystemMessage is sent to the initiator
@@ -185,10 +191,12 @@ class TradeServiceTests @Autowired constructor(
 
         // then:
         // Cancel response is sent to both initiator and target
+        assertIs<TradeFinishedResponse>(firstContext.pullResponse())
         val systemMessageResponse = assertIs<SystemMessageResponse.CancelledTrade>(firstContext.pullResponse())
-        val systemMessageResponse2 = assertIs<SystemMessageResponse.CancelledTrade>(secondContext.pullResponse())
-
         assertEquals(secondCharacter.name, systemMessageResponse.partnerName)
+
+        assertIs<TradeFinishedResponse>(secondContext.pullResponse())
+        val systemMessageResponse2 = assertIs<SystemMessageResponse.CancelledTrade>(secondContext.pullResponse())
         assertEquals(secondCharacter.name, systemMessageResponse2.partnerName)
 
         //Trade session is removed
@@ -207,5 +215,171 @@ class TradeServiceTests @Autowired constructor(
 
         // then:
         assertIs<ActionFailedResponse>(firstContext.pullResponse())
+    }
+
+    @Test
+    fun shouldBeginTradeAndNotifyBothWhenApproved(): Unit = runBlocking {
+        //Create first character
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val demonSplinter = createTestItem(DemonSplinter.id, firstCharacter)
+
+        //Check that there are several items in character inventory
+        assertEquals(6, firstCharacter.inventory.size)
+
+        //Create second character
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+        val heavensDivider = createTestItem(HeavensDivider.id, secondCharacter)
+
+        //Check that there are several items in character inventory
+        assertEquals(6, secondCharacter.inventory.size)
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(secondContext) {
+            tradeService.approveTrade(TradeApproveRequest(approved = true))
+        }
+
+        val initiatorMessage = assertIs<SystemMessageResponse.YouBeginTrading>(firstContext.pullResponse())
+        assertEquals(secondCharacter.name, initiatorMessage.partnerName)
+        val tradeStart1 = assertIs<TradeStartResponse>(firstContext.pullResponse())
+        assertEquals(1, tradeStart1.itemsToExchange.size)
+        assertEquals(demonSplinter.id, tradeStart1.itemsToExchange.firstOrNull()?.id)
+
+        val targetMessage = assertIs<SystemMessageResponse.YouBeginTrading>(secondContext.pullResponse())
+        assertEquals(firstCharacter.name, targetMessage.partnerName)
+        val tradeStart2 = assertIs<TradeStartResponse>(secondContext.pullResponse())
+        assertEquals(1, tradeStart2.itemsToExchange.size)
+        assertEquals(heavensDivider.id, tradeStart2.itemsToExchange.firstOrNull()?.id)
+
+        assertNotNull(tradeSessionStorage.findByCharacterId(firstCharacter.id))
+        assertNotNull(tradeSessionStorage.findByCharacterId(secondCharacter.id))
+    }
+
+    @Test
+    fun shouldSendActionFailedWhenInitiatorApprovesOwnTrade() = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(firstContext) {
+            tradeService.approveTrade(TradeApproveRequest(approved = true))
+        }
+
+        assertIs<ActionFailedResponse>(firstContext.pullResponse())
+
+        delay(2.seconds)
+        assertNull(secondContext.responseChannel.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun shouldSendActionFailedWhenConfirmingWithoutSession(): Unit = runBlocking {
+        val character = createTestCharacter()
+        val context = sessionContextOf(character.id)!!
+
+        withContext(context) {
+            tradeService.confirmTrade(TradeConfirmRequest(confirmed = true))
+        }
+
+        assertIs<ActionFailedResponse>(context.pullResponse())
+    }
+
+    @Test
+    fun shouldCancelTradeAndNotifyBothWhenConfirmRejected() = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(secondContext) {
+            tradeService.confirmTrade(TradeConfirmRequest(confirmed = false))
+        }
+
+        assertIs<TradeFinishedResponse>(firstContext.pullResponse())
+        val firstCancelMessage = assertIs<SystemMessageResponse.CancelledTrade>(firstContext.pullResponse())
+        assertEquals(secondCharacter.name, firstCancelMessage.partnerName)
+
+        assertIs<TradeFinishedResponse>(secondContext.pullResponse())
+        val secondCancelMessage = assertIs<SystemMessageResponse.CancelledTrade>(secondContext.pullResponse())
+        assertEquals(secondCharacter.name, secondCancelMessage.partnerName)
+
+        assertNull(tradeSessionStorage.findByCharacterIdOrNull(firstCharacter.id))
+        assertNull(tradeSessionStorage.findByCharacterIdOrNull(secondCharacter.id))
+    }
+
+    @Test
+    fun shouldNotifyPartnerAndBothWhenInitiatorConfirmsTrade(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(firstContext) {
+            tradeService.confirmTrade(TradeConfirmRequest(confirmed = true))
+        }
+
+        assertIs<SystemMessageResponse.ConfirmedTrade>(firstContext.pullResponse())
+
+        assertIs<TradePartnerConfirmed>(secondContext.pullResponse())
+        assertIs<SystemMessageResponse.ConfirmedTrade>(secondContext.pullResponse())
+    }
+
+    @Test
+    fun shouldNotifyPartnerAndBothWhenTargetConfirmsTrade(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(secondContext) {
+            tradeService.confirmTrade(TradeConfirmRequest(confirmed = true))
+        }
+
+        assertIs<TradePartnerConfirmed>(firstContext.pullResponse())
+        assertIs<SystemMessageResponse.ConfirmedTrade>(firstContext.pullResponse())
+
+        assertIs<SystemMessageResponse.ConfirmedTrade>(secondContext.pullResponse())
+    }
+
+    @Test
+    fun shouldCancelTradeAndNotifyBothWhenPublicCancelTradeCalled(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        tradeService.cancelTrade(secondCharacter)
+
+        assertIs<TradeFinishedResponse>(firstContext.pullResponse())
+        val firstCancelMessage = assertIs<SystemMessageResponse.CancelledTrade>(firstContext.pullResponse())
+        assertEquals(secondCharacter.name, firstCancelMessage.partnerName)
+
+        assertIs<TradeFinishedResponse>(secondContext.pullResponse())
+        val secondCancelMessage = assertIs<SystemMessageResponse.CancelledTrade>(secondContext.pullResponse())
+        assertEquals(secondCharacter.name, secondCancelMessage.partnerName)
+
+        assertNull(tradeSessionStorage.findByCharacterIdOrNull(firstCharacter.id))
+        assertNull(tradeSessionStorage.findByCharacterIdOrNull(secondCharacter.id))
+    }
+
+    @Test
+    fun shouldDoNothingWhenCancelTradeCalledWithoutSession() = runBlocking {
+        val character = createTestCharacter()
+        val context = sessionContextOf(character.id)!!
+
+        tradeService.cancelTrade(character)
+        assertNull(context.responseChannel.tryReceive().getOrNull())
     }
 }

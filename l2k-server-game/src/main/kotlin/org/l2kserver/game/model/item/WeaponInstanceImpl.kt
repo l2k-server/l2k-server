@@ -29,14 +29,6 @@ class WeaponInstanceImpl(
     entity: ItemEntity,
     private val template: Weapon
 ): WeaponInstance, EquippableItemInstanceImpl(entity, template) {
-    override val name = template.name
-    override val grade = template.grade
-    override val weight = template.weight
-    override val price = template.price
-    override val isSellable = template.isSellable
-    override val isDroppable = template.isDroppable
-    override val isDestroyable = template.isDestroyable
-    override val isExchangeable = template.isExchangeable
     override val type = template.type
     override val isMagicWeapon = template.isMagicWeapon
     override val crystalCount = template.crystalCount

@@ -21,14 +21,15 @@ import kotlinx.coroutines.withTimeout
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.network.sockets.Socket
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.ClosedByteChannelException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.joinAll
 import org.l2kserver.game.network.session.SessionContext
 import org.l2kserver.game.extensions.readBytes
 import org.l2kserver.game.handler.L2GameRequestHandler
-import org.l2kserver.game.handler.dto.response.ResponsePacket
 import org.l2kserver.game.security.GameCrypt
 import org.l2kserver.game.utils.CyclicIdGenerator
 import org.springframework.beans.factory.annotation.Value
@@ -45,13 +46,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val MIN_PACKET_SIZE = 3
 private const val MAX_PACKET_SIZE = 65535
+private const val PACKET_HEADER_SIZE = Short.SIZE_BYTES
 
 @Component
 class L2GameTcpServer(
     private val l2GameRequestHandler: L2GameRequestHandler,
 
     @param:Value($$"${server.port}") private val port: Int,
-    @param:Value($$"${server.readTimeout}") private val readTimeout: Long
+    @param:Value($$"${server.timeout}") private val timeout: Long
 ) {
 
     private val log = KotlinLogging.logger(javaClass.name)
@@ -64,6 +66,15 @@ class L2GameTcpServer(
 
     @PostConstruct
     fun start() = executor.launch { startListening() }
+
+    @PreDestroy
+    fun stop() {
+        executor.cancel("The server is stopped")
+        executorDispatcher.close()
+        selectorManager.close()
+
+        log.info { "The server is stopped" }
+    }
 
     private suspend fun startListening() = aSocket(selectorManager).tcp().bind(port = port).use { serverSocket ->
         log.info { "Server is listening on port $port" }
@@ -81,23 +92,14 @@ class L2GameTcpServer(
             val connectionScope = connectionScope(sessionId, remoteAddress)
 
             val sendingJob = connectionScope.launchSendingJob(gameCrypt, sendChannel)
-            val readerJob = connectionScope.launchReaderJob(gameCrypt, readChannel)
+            val readingJob = connectionScope.launchReadingJob(gameCrypt, readChannel)
 
-            sendingJob.invokeOnCompletion { cause ->
-                if (cause != null && cause !is CancellationException)
-                    log.warn(cause) { "Sending job failed, closing connection" }
-                readerJob.cancel()
-            }
-
-            readerJob.invokeOnCompletion { cause ->
-                if (cause != null && cause !is CancellationException && cause !is EOFException)
-                    log.error(cause) { "Reading job failed, closing connection" }
-                sendingJob.cancel()
-            }
+            sendingJob.invokeOnCompletion { readingJob.cancel() }
+            readingJob.invokeOnCompletion { sendingJob.cancel() }
 
             connectionScope.launch {
                 try {
-                    joinAll(readerJob, sendingJob)
+                    joinAll(readingJob, sendingJob)
                 } finally {
                     cleanupConnection(connectionScope, socket)
                 }
@@ -105,15 +107,6 @@ class L2GameTcpServer(
         }
 
         log.info { "GameServer executor is cancelled" }
-    }
-
-    @PreDestroy
-    fun stop() {
-        executor.cancel("The server is stopped")
-        executorDispatcher.close()
-        selectorManager.close()
-
-        log.info { "The server is stopped" }
     }
 
     private suspend fun cleanupConnection(
@@ -130,36 +123,58 @@ class L2GameTcpServer(
         val context = sessionContext()
         log.debug { "Started response sending job for session ${context.sessionId}" }
 
-        for (responsePacket in context.responseChannel) withMDCContext {
-            log.trace { "Sending response '$responsePacket'" }
-            val responseData = gameCrypt.encrypt(responsePacket.data)
+        try {
+            for (responsePacket in context.responseChannel) withMDCContext {
+                log.trace { "Sending response '$responsePacket'" }
+                val responseData = gameCrypt.encrypt(responsePacket.data)
+                val fullPacketSize = (responseData.size + PACKET_HEADER_SIZE)
 
-            //L2 uses LittleEndian byte order
-            sendChannel.writeShort((responseData.size + ResponsePacket.HEADER_SIZE).toShort().reverseByteOrder())
-            sendChannel.writeFully(responseData)
+                if (fullPacketSize > MAX_PACKET_SIZE) log.error { "DATA OF $responsePacket IS TOO HUGE TO SEND!" }
+                else withTimeout(timeout.milliseconds) {
+                    //L2 uses LittleEndian byte order
+                    sendChannel.writeShort((fullPacketSize.toShort()).reverseByteOrder())
+                    sendChannel.writeFully(responseData)
+                }
+            }
+        } catch (e: Throwable) {
+            if (e is CancellationException) log.debug { "Reading job cancelled" }
+            else {
+                log.warn(e) { "Reading job failed, closing connection" }
+                throw e
+            }
         }
     }
 
-    private fun CoroutineScope.launchReaderJob(gameCrypt: GameCrypt, readChannel: ByteReadChannel) = launch {
-        while (coroutineContext.isActive) withMDCContext {
-            //L2 uses LittleEndian byte order
-            val dataSize = readChannel.readShort().reverseByteOrder().toUShort().toInt()
+    private fun CoroutineScope.launchReadingJob(gameCrypt: GameCrypt, readChannel: ByteReadChannel) = launch {
+        try {
+            while (coroutineContext.isActive) withMDCContext {
+                //L2 uses LittleEndian byte order
+                val dataSize = readChannel.readShort().reverseByteOrder().toUShort().toInt()
 
-            if (dataSize !in MIN_PACKET_SIZE..MAX_PACKET_SIZE) {
-                log.warn { "Client tries to send too huge packet" }
-                cancel()
+                if (dataSize !in MIN_PACKET_SIZE..MAX_PACKET_SIZE) {
+                    log.warn { "Client tries to send too huge packet" }
+                    cancel()
+                }
+
+                val data = withTimeout(timeout.milliseconds) { readChannel.readBytes(dataSize - Short.SIZE_BYTES) }
+
+                val request = runCatching { RequestPacket.fromBytes(gameCrypt.decrypt(data)) }
+                    .onFailure { log.error(it) { "An error occurred on decoding request" } }
+                    .getOrNull()
+
+                log.trace { "Got request $request" }
+                l2GameRequestHandler.handleAsync(gameCrypt.initialKey, request)
             }
-
-            val data = withTimeout(readTimeout.milliseconds) {
-                readChannel.readBytes(dataSize - Short.SIZE_BYTES)
+        } catch (e: Throwable) {
+            when (e) {
+                //Skipped exceptions that just say that connection is closed
+                is ClosedReceiveChannelException, is ClosedByteChannelException, is EOFException -> {}
+                is CancellationException -> log.debug { "Sending job cancelled" }
+                else -> {
+                    log.warn(e) { "Sending job failed, closing connection" }
+                    throw e
+                }
             }
-
-            val request = runCatching { RequestPacket.fromBytes(gameCrypt.decrypt(data)) }
-                .onFailure { log.error(it) { "An error occurred on decoding request" } }
-                .getOrNull()
-
-            log.trace { "Got request $request" }
-            l2GameRequestHandler.handleAsync(gameCrypt.initialKey, request)
         }
     }
 }

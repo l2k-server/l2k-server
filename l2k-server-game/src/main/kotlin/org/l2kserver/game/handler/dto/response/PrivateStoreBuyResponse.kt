@@ -42,7 +42,7 @@ data class ItemListForPrivateStoreBuyResponse(
             putInt(itemInInventory.price)
             putShort(0)
             putInt(itemInInventory.equippableAt?.id ?: 0)
-            putShort(itemInInventory.categoryId.toShort())
+            putShort(itemInInventory.popupHintTypeId.toShort())
         }
 
         putInt(itemsInStore.size)

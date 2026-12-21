@@ -84,5 +84,5 @@ fun ItemInstance.toItemInInventory(amount: Int = this.amount) = ItemInInventory(
     amount = amount,
     price = this.price,
     equippableAt = this.type.availableSlots.firstOrNull(),
-    categoryId = this.popUpHintType.id
+    popupHintTypeId = this.popUpHintType.id
 )
