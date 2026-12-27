@@ -184,6 +184,7 @@ class ActionService(
 
     /** Set character's target to [targeted] and sends information about it */
     private suspend fun PlayerCharacterInstanceImpl.setTarget(targeted: MutableActorInstance) {
+        this.targetId?.let { gameWorld.findActorByIdOrNull(it) }?.targetedBy?.remove(this)
         this.targetId = targeted.id
         targeted.targetedBy.add(this)
 

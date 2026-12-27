@@ -1,7 +1,9 @@
 package org.l2kserver.game.model.trade
 
 import org.l2kserver.game.model.actor.character.PlayerCharacterInstance
+import org.l2kserver.game.model.item.ItemInstance
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Players' exchanging session
@@ -11,17 +13,18 @@ import java.time.Instant
  * @property targetId ID of player, with whom the trade was requested
  * @property targetName Name of player, with whom the trade was requested
  */
-data class TradeSession(
+class TradeSession(
     val initiatorId: Int,
     val initiatorName: String,
     val targetId: Int,
     val targetName: String,
-    val initiatorItems: MutableSet<Int> = mutableSetOf(), // itemId
-    val targetItems: MutableSet<Int> = mutableSetOf(),
-    val initiatorConfirmed: Boolean = false,
-    val targetConfirmed: Boolean = false,
-    val expiresAt: Instant = Instant.now().plusSeconds(REQUEST_TIMEOUT_SECONDS)
 ) {
+    val initiatorItems: MutableMap<Int, Int> = ConcurrentHashMap() // itemId to amount
+    val targetItems: MutableMap<Int, Int> = ConcurrentHashMap() // itemId to amount
+
+    @Volatile var initiatorConfirmed: Boolean = false
+    @Volatile var targetConfirmed: Boolean = false
+    @Volatile var expiresAt: Instant = Instant.now().plusSeconds(REQUEST_TIMEOUT_SECONDS)
 
     constructor(initiator: PlayerCharacterInstance, target: PlayerCharacterInstance): this(
         initiatorId = initiator.id,
@@ -34,6 +37,25 @@ data class TradeSession(
         const val REQUEST_TIMEOUT_SECONDS = 10L
     }
 
-    fun toConfirmed(by: PlayerCharacterInstance) = if (initiatorId == by.id)
-        this.copy(initiatorConfirmed = true) else this.copy(targetConfirmed = true)
+    fun confirm(by: PlayerCharacterInstance) = if (initiatorId == by.id)
+        initiatorConfirmed = true
+    else targetConfirmed = true
+
+    fun addItem(item: ItemInstance, amount: Int) = when (item.ownerId) {
+        initiatorId -> initiatorItems[item.id] = amount
+        targetId -> targetItems[item.id] = amount
+        else -> error("$item of ${item.ownerId} cannot be traded between $initiatorName and $targetName! " +
+                "Someone has broken trade session?")
+    }
+
+    override fun toString() = "TradeSession(" +
+            "initiatorId=$initiatorId, " +
+            "initiatorName='$initiatorName', " +
+            "targetId=$targetId, " +
+            "targetName='$targetName', " +
+            "initiatorItems=$initiatorItems, " +
+            "targetItems=$targetItems, " +
+            "initiatorConfirmed=$initiatorConfirmed, " +
+            "targetConfirmed=$targetConfirmed, " +
+            "expiresAt=$expiresAt)"
 }

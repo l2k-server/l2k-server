@@ -404,7 +404,7 @@ class CharacterService(
                 return false
             }
 
-            tradeService.cancelTrade(character)
+            tradeService.cancelTradeIfTrading(character)
             itemService.clearEnchantSession(character)
             asyncTaskService.cancelActionByActorId(character.id)
             intentionExecutorService.disableIntentionQueueListener(character.id)

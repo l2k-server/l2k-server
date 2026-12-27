@@ -13,10 +13,10 @@ data object ApprenticesWand: Weapon() {
     override val grade = Grade.NO_GRADE
     override val weight = 1350
     override val price = 138
-    override val isSellable = true
-    override val isDroppable = true
+    override val isSellable = false
+    override val isDroppable = false
     override val isDestroyable = true
-    override val isExchangeable = true
+    override val isExchangeable = false
     override val type = WeaponType.BLUNT_ONE_HANDED
     override val isMagicWeapon = true
     override val stats = CombatStats.ofOneHandedBlunt(

@@ -1,12 +1,14 @@
 package org.l2kserver.game.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.l2kserver.game.handler.dto.request.TradeAddItemRequest
 import org.l2kserver.game.handler.dto.request.TradeApproveRequest
 import org.l2kserver.game.handler.dto.request.TradeConfirmRequest
 import org.l2kserver.game.handler.dto.request.TradeRequest
 import org.l2kserver.game.handler.dto.response.ActionFailedResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
 import org.l2kserver.game.handler.dto.response.TradeFinishedResponse
+import org.l2kserver.game.handler.dto.response.TradeItemAdded
 import org.l2kserver.game.handler.dto.response.TradePartnerConfirmed
 import org.l2kserver.game.handler.dto.response.TradeRequestResponse
 import org.l2kserver.game.handler.dto.response.TradeStartResponse
@@ -62,6 +64,7 @@ class TradeService(
 
         lockService.withLock(initiator.id, target.id) {
             when {
+                //TODO Персонаж с приватным магазином так же не может открывать трейд!
                 tradeSessionStorage.isExchanging(initiator.id) -> {
                     send { SystemMessageResponse.YouAreAlreadyTrading }
                     return@withLock
@@ -80,71 +83,84 @@ class TradeService(
     }
     /** Approves trade session  */
     suspend fun approveTrade(request: TradeApproveRequest) {
-        val characterId = sessionContext().getCharacterId()
-        val character = gameWorld.findCharacterById(characterId)
-        val session = tradeSessionStorage.findByCharacterIdOrNull(characterId)
-        if (session == null || session.initiatorId == characterId) {
-            send { ActionFailedResponse }
-            return
-        }
+        val character = gameWorld.findCharacterById(sessionContext().getCharacterId())
 
-        lockService.withLock(session.initiatorId, session.targetId) {
-            val current = tradeSessionStorage.findByCharacterIdOrNull(characterId)
-            if (current == null || current.initiatorId != session.initiatorId) {
+        withLockingTradeSessionOf(character) { session ->
+            if (session.initiatorId == character.id) {
                 send { ActionFailedResponse }
-                return@withLock
+                return@withLockingTradeSessionOf
             }
-            if (request.approved) beginTrade(current)
-            else cancelTrade(current, character)
+
+            if (request.approved) beginTrade(session)
+            else cancelTrade(session, character)
+        }
+    }
+
+    suspend fun addItem(request: TradeAddItemRequest) {
+        val character = gameWorld.findCharacterById(sessionContext().getCharacterId())
+        withLockingTradeSessionOf(character) { session ->
+            val item = character.inventory.findByIdOrNull(request.itemId) ?: run {
+                log.warn { "$character tries to trade item that he does not own!" }
+                send { SystemMessageResponse.NothingHappened }
+                return@withLockingTradeSessionOf
+            }
+
+            if (request.amount > item.amount) {
+                log.warn { "$character tries to trade more items than he has!" }
+                send { SystemMessageResponse.NothingHappened }
+                return@withLockingTradeSessionOf
+            }
+
+            if (!item.canBeExchanged) {
+                log.warn { "$character tries to trade equipped or not exchangeable item!" }
+                send { SystemMessageResponse.NothingHappened }
+                return@withLockingTradeSessionOf
+            }
+
+            session.addItem(item, request.amount)
+            val partnerId = if (session.initiatorId == character.id) session.targetId else session.initiatorId
+
+            sendTo(character.id) { TradeItemAdded.BySelf(item, request.amount) }
+            sendTo(partnerId) { TradeItemAdded.ByPartner(item, request.amount) }
         }
     }
 
     suspend fun confirmTrade(request: TradeConfirmRequest) {
-        val characterId = sessionContext().getCharacterId()
-        val character = gameWorld.findCharacterById(characterId)
-        val session = tradeSessionStorage.findByCharacterIdOrNull(characterId)
-        if (session == null) {
-            log.warn { "$character requested to confirm trade, but is not trading!" }
-            send { ActionFailedResponse }
-            return
-        }
+        val character = gameWorld.findCharacterById(sessionContext().getCharacterId())
 
-        lockService.withLock(session.initiatorId, session.targetId) {
-            val current = tradeSessionStorage.findByCharacterIdOrNull(characterId) ?: run {
-                send { ActionFailedResponse }
-                return@withLock
-            }
-
+        withLockingTradeSessionOf(character) { session ->
             if (!request.confirmed) {
-                cancelTrade(current, character)
-                return@withLock
+                cancelTrade(session, character)
+                return@withLockingTradeSessionOf
             }
 
-            val updated = current.toConfirmed(character)
-            tradeSessionStorage.save(updated)
+            session.confirm(character)
 
-            if (characterId == current.initiatorId) sendTo(current.targetId) { TradePartnerConfirmed }
-            else sendTo(current.initiatorId) { TradePartnerConfirmed }
+            if (character.id == session.initiatorId) sendTo(session.targetId) { TradePartnerConfirmed }
+            else sendTo(session.initiatorId) { TradePartnerConfirmed }
 
             val confirmed = SystemMessageResponse.ConfirmedTrade(character.name)
-            sendTo(current.initiatorId) { confirmed }
-            sendTo(current.targetId) { confirmed }
+            sendTo(session.initiatorId) { confirmed }
+            sendTo(session.targetId) { confirmed }
 
-            if (updated.targetConfirmed && updated.initiatorConfirmed) proceedTrade(updated)
+            if (session.targetConfirmed && session.initiatorConfirmed) proceedTrade(session)
         }
     }
 
-    suspend fun cancelTrade(cancelledBy: PlayerCharacterInstance) {
+    /** Cancels trade of [cancelledBy]. If [cancelledBy] is not trading - does nothing */
+    suspend fun cancelTradeIfTrading(cancelledBy: PlayerCharacterInstance) {
         val session = tradeSessionStorage.findByCharacterIdOrNull(cancelledBy.id) ?: return
 
         lockService.withLock(session.initiatorId, session.targetId) {
-            val current = tradeSessionStorage.findByCharacterIdOrNull(cancelledBy.id)
-            if (current != null) cancelTrade(current, cancelledBy)
+            tradeSessionStorage.findByCharacterIdOrNull(cancelledBy.id)?.let {
+                cancelTrade(it, cancelledBy)
+            }
         }
     }
 
     private suspend fun beginTrade(tradeSession: TradeSession) {
-        tradeSessionStorage.save(tradeSession.copy(expiresAt = Instant.MAX))
+        tradeSession.expiresAt = Instant.MAX
+
         val initiator = gameWorld.findCharacterById(tradeSession.initiatorId)
         val target = gameWorld.findCharacterById(tradeSession.targetId)
 
@@ -191,5 +207,22 @@ class TradeService(
         sendTo(tradeSession.targetId) { TradeFinishedResponse }
 
         tradeSessionStorage.remove(tradeSession)
+    }
+
+    private suspend inline fun withLockingTradeSessionOf(
+        character: PlayerCharacterInstance, crossinline block: suspend (TradeSession) -> Unit
+    ) {
+        val session = tradeSessionStorage.findByCharacterIdOrNull(character.id) ?: run {
+            send { ActionFailedResponse }
+            return
+        }
+
+        lockService.withLock(session.initiatorId, session.targetId) {
+            val current = tradeSessionStorage.findByCharacterIdOrNull(character.id) ?: run {
+                send { ActionFailedResponse }
+                return@withLock
+            }
+            block(current)
+        }
     }
 }

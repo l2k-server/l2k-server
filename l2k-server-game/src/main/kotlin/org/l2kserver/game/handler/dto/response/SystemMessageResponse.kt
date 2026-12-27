@@ -311,6 +311,9 @@ open class SystemMessageResponse private constructor(
         systemMessageId = 277, skill
     )
 
+    /** Message: Nothing happened. */
+    data object NothingHappened: SystemMessageResponse(systemMessageId = 61)
+
     /** Message: Resurrection has already been proposed. */
     data object ResurrectionAlreadyProposed: SystemMessageResponse(systemMessageId = 1513)
 

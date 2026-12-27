@@ -39,8 +39,8 @@ interface ItemInstance {
     val isDestroyable: Boolean
     val isExchangeable: Boolean
     val isStackable: Boolean
-    val popUpHintType: PopupHintType //type1 at L2J
-    val category: ItemCategory //type2 at L2J
+    val popUpHintType: PopupHintType //type2 at L2J
+    val category: ItemCategory //type1 at L2J
 
     val isEquipped: Boolean get() = equippedAt != null
 }

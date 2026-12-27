@@ -52,6 +52,7 @@ import org.l2kserver.game.handler.dto.request.PrivateStoreSellStopRequest
 import org.l2kserver.game.handler.dto.request.StartRotationRequest
 import org.l2kserver.game.handler.dto.request.PrivateStoreBuySellToRequest
 import org.l2kserver.game.handler.dto.request.StopRotationRequest
+import org.l2kserver.game.handler.dto.request.TradeAddItemRequest
 import org.l2kserver.game.handler.dto.request.TradeApproveRequest
 import org.l2kserver.game.handler.dto.request.TradeConfirmRequest
 import org.l2kserver.game.handler.dto.request.UseItemRequest
@@ -151,6 +152,7 @@ class L2GameRequestHandler(
 
             is TradeRequest -> tradeService.requestExchange(request)
             is TradeApproveRequest -> tradeService.approveTrade(request)
+            is TradeAddItemRequest -> tradeService.addItem(request)
             is TradeConfirmRequest -> tradeService.confirmTrade(request)
 
             is PrivateStoreSellItemListRequest -> privateStoreService.getItemsForPrivateStoreSell()

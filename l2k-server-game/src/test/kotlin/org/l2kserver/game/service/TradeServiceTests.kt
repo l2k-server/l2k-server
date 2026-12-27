@@ -9,16 +9,19 @@ import org.l2kserver.game.data.item.weapon.HeavensDivider
 import org.l2kserver.game.data.npc.FatDummyGremlin
 import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.extensions.toSpawnPosition
+import org.l2kserver.game.handler.dto.request.TradeAddItemRequest
 import org.l2kserver.game.handler.dto.request.TradeApproveRequest
 import org.l2kserver.game.handler.dto.request.TradeConfirmRequest
 import org.l2kserver.game.handler.dto.request.TradeRequest
 import org.l2kserver.game.handler.dto.response.ActionFailedResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
 import org.l2kserver.game.handler.dto.response.TradeFinishedResponse
+import org.l2kserver.game.handler.dto.response.TradeItemAdded
 import org.l2kserver.game.handler.dto.response.TradePartnerConfirmed
 import org.l2kserver.game.handler.dto.response.TradeRequestResponse
 import org.l2kserver.game.handler.dto.response.TradeStartResponse
 import org.l2kserver.game.model.actor.npc.NpcRegistry
+import org.l2kserver.game.model.item.canBeExchanged
 import org.l2kserver.game.model.trade.TradeSession
 import org.l2kserver.game.network.session.sessionContextOf
 import org.l2kserver.game.state.TradeSessionStorage
@@ -360,7 +363,7 @@ class TradeServiceTests @Autowired constructor(
 
         tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
 
-        tradeService.cancelTrade(secondCharacter)
+        tradeService.cancelTradeIfTrading(secondCharacter)
 
         assertIs<TradeFinishedResponse>(firstContext.pullResponse())
         val firstCancelMessage = assertIs<SystemMessageResponse.CancelledTrade>(firstContext.pullResponse())
@@ -379,7 +382,119 @@ class TradeServiceTests @Autowired constructor(
         val character = createTestCharacter()
         val context = sessionContextOf(character.id)!!
 
-        tradeService.cancelTrade(character)
+        tradeService.cancelTradeIfTrading(character)
         assertNull(context.responseChannel.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun shouldAddItemAndNotifyBothWhenValid() = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val demonSplinter = createTestItem(DemonSplinter.id, firstCharacter)
+
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(firstContext) {
+            tradeService.addItem(TradeAddItemRequest(0, demonSplinter.id, 1))
+        }
+
+        val selfMessage = assertIs<TradeItemAdded.BySelf>(firstContext.pullResponse())
+        assertEquals(demonSplinter.id, selfMessage.item.id)
+        assertEquals(1, selfMessage.amount)
+
+        val partnerMessage = assertIs<TradeItemAdded.ByPartner>(secondContext.pullResponse())
+        assertEquals(demonSplinter.id, partnerMessage.item.id)
+        assertEquals(1, partnerMessage.amount)
+    }
+
+    @Test
+    fun shouldNotifyPartnerAndSelfWhenTargetAddsItem() = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+        val secondContext = sessionContextOf(secondCharacter.id)!!
+        val heavensDivider = createTestItem(HeavensDivider.id, secondCharacter)
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(secondContext) {
+            tradeService.addItem(TradeAddItemRequest(0, heavensDivider.id, 1))
+        }
+
+        // Автор добавления получает BySelf
+        val selfMessage = assertIs<TradeItemAdded.BySelf>(secondContext.pullResponse())
+        assertEquals(heavensDivider.id, selfMessage.item.id)
+        assertEquals(1, selfMessage.amount)
+
+        // Партнёр получает ByPartner
+        val partnerMessage = assertIs<TradeItemAdded.ByPartner>(firstContext.pullResponse())
+        assertEquals(heavensDivider.id, partnerMessage.item.id)
+        assertEquals(1, partnerMessage.amount)
+    }
+
+    @Test
+    fun shouldSendNothingHappenedWhenItemNotFound(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(firstContext) {
+            tradeService.addItem(TradeAddItemRequest(0, 999_999, 1))
+        }
+
+        assertIs<SystemMessageResponse.NothingHappened>(firstContext.pullResponse())
+    }
+
+    @Test
+    fun shouldSendNothingHappenedWhenAmountExceedsOwned(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val demonSplinter = createTestItem(DemonSplinter.id, firstCharacter)
+
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        withContext(firstContext) {
+            tradeService.addItem(TradeAddItemRequest(0, demonSplinter.id, demonSplinter.amount + 1))
+        }
+
+        assertIs<SystemMessageResponse.NothingHappened>(firstContext.pullResponse())
+    }
+
+    @Test
+    fun shouldSendNothingHappenedWhenItemIsNotExchangeable(): Unit = runBlocking {
+        val firstCharacter = createTestCharacter()
+        val firstContext = sessionContextOf(firstCharacter.id)!!
+        val secondCharacter = createTestCharacter(name = "Pafnutius")
+
+        tradeSessionStorage.save(TradeSession(firstCharacter, secondCharacter))
+
+        // Экипированные / не подлежащие обмену предметы стартового набора
+        val nonExchangeableItem = firstCharacter.inventory.first { !it.canBeExchanged }
+
+        withContext(firstContext) {
+            tradeService.addItem(TradeAddItemRequest(0, nonExchangeableItem.id, 1))
+        }
+
+        assertIs<SystemMessageResponse.NothingHappened>(firstContext.pullResponse())
+    }
+
+    @Test
+    fun shouldSendActionFailedWhenAddingItemWithoutSession(): Unit = runBlocking {
+        val character = createTestCharacter()
+        val context = sessionContextOf(character.id)!!
+        val demonSplinter = createTestItem(DemonSplinter.id, character)
+
+        withContext(context) {
+            tradeService.addItem(TradeAddItemRequest(0, demonSplinter.id, 1))
+        }
+
+        assertIs<ActionFailedResponse>(context.pullResponse())
     }
 }
