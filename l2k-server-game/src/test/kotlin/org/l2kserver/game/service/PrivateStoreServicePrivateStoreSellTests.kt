@@ -12,6 +12,7 @@ import org.l2kserver.game.data.item.weapon.DemonSplinter
 import org.l2kserver.game.data.item.weapon.HeavensDivider
 import org.l2kserver.game.data.item.weapon.TallumBladeDarkLegionsEdge
 import org.l2kserver.game.domain.ItemEntity
+import org.l2kserver.game.domain.ItemOperation
 import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.extensions.toItemOnSale
 import org.l2kserver.game.handler.dto.request.PrivateStoreSellBuyInRequest
@@ -26,11 +27,8 @@ import org.l2kserver.game.handler.dto.response.PrivateStoreSellSetMessageRespons
 import org.l2kserver.game.handler.dto.response.ShowPrivateStoreSellResponse
 import org.l2kserver.game.handler.dto.response.StatusAttribute
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
-import org.l2kserver.game.handler.dto.response.UpdateItemOperation
 import org.l2kserver.game.handler.dto.response.UpdateItemsResponse
 import org.l2kserver.game.handler.dto.response.UpdateStatusResponse
-import org.l2kserver.game.handler.dto.response.item
-import org.l2kserver.game.handler.dto.response.operation
 import org.l2kserver.game.model.actor.character.Posture
 import org.l2kserver.game.model.item.RequestedToSellItem
 import org.l2kserver.game.model.trade.PrivateStore
@@ -445,7 +443,7 @@ class PrivateStoreServicePrivateStoreSellTests(
         val buyerAdenaOperation = buyerUpdateItemsResponse.operations
             .find { it.item.templateId == Adena.id }
         assertNotNull(buyerAdenaOperation)
-        assertEquals(UpdateItemOperation.MODIFY, buyerAdenaOperation.operation)
+        assertIs<ItemOperation.MODIFY>(buyerAdenaOperation)
         assertEquals(initialBuyerAdena - totalPrice, buyerAdenaOperation.item.amount)
 
         // Check items update
@@ -453,13 +451,13 @@ class PrivateStoreServicePrivateStoreSellTests(
             .find { it.item.templateId == WoodenArrow.id }
 
         assertNotNull(buyerArrowOperation)
-        assertEquals(UpdateItemOperation.ADD, buyerArrowOperation.operation)
+        assertIs<ItemOperation.ADD>(buyerArrowOperation)
         assertEquals(arrowsToBuyAmount, buyerArrowOperation.item.amount)
 
         val buyerSplinterOperation = buyerUpdateItemsResponse.operations
             .find { it.item.templateId == DemonSplinter.id }
         assertNotNull(buyerSplinterOperation)
-        assertEquals(UpdateItemOperation.ADD, buyerSplinterOperation.operation)
+        assertIs<ItemOperation.ADD>(buyerSplinterOperation)
         assertEquals(1, buyerSplinterOperation.item.amount)
 
         // Check buyer's weight change
@@ -485,20 +483,20 @@ class PrivateStoreServicePrivateStoreSellTests(
         // Check seller's adena update
         val sellerAdenaOperation = sellerUpdateItems.operations.find { it.item.templateId == Adena.id }
         assertNotNull(sellerAdenaOperation)
-        assertEquals(UpdateItemOperation.ADD, sellerAdenaOperation.operation)
+        assertIs<ItemOperation.ADD>(sellerAdenaOperation)
         assertEquals(totalPrice, sellerAdenaOperation.item.amount)
 
         // Check seller's item updates
         val sellerArrowOperation = sellerUpdateItems.operations
             .find { it.item.templateId == WoodenArrow.id }
         assertNotNull(sellerArrowOperation)
-        assertEquals(UpdateItemOperation.MODIFY, sellerArrowOperation.operation)
+        assertIs<ItemOperation.MODIFY>(sellerArrowOperation)
         assertEquals(arrowsAmount - arrowsToBuyAmount, sellerArrowOperation.item.amount)
 
         val sellerSplinterOperation = sellerUpdateItems.operations
             .find { it.item.templateId == DemonSplinter.id }
         assertNotNull(sellerSplinterOperation)
-        assertEquals(UpdateItemOperation.REMOVE, sellerSplinterOperation.operation)
+        assertIs<ItemOperation.REMOVE>(sellerSplinterOperation)
 
         val sellerUpdateStatus = assertIs<UpdateStatusResponse>(sellerContext.pullResponse())
         assertContains(sellerUpdateStatus.attributes, StatusAttribute.CUR_LOAD)

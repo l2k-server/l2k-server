@@ -17,7 +17,7 @@ data class InventoryResponse(
         putShort(items.size.toShort())
 
         items.forEach {
-            putShort(it.category.id.toShort())
+            putShort(it.category.id)
             putInt(it.id)
             putInt(it.templateId)
             putInt(it.amount)

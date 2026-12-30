@@ -3,6 +3,7 @@ package org.l2kserver.game.model.item
 import org.l2kserver.game.domain.ItemEntity
 import org.l2kserver.game.model.skill.ItemSkillInstanceImpl
 import org.l2kserver.game.model.skill.ActiveSkillInstance
+import org.l2kserver.game.model.stats.CombatStats
 
 open class ItemInstanceImpl(entity: ItemEntity, template: Item): ItemInstance {
     override val id: Int = entity.id.value
@@ -36,12 +37,16 @@ sealed class EquippableItemInstanceImpl(
 ): ItemInstanceImpl(entity, template), EquippableItemInstance {
     override var equippedAt by entity::equippedAt
 
-    final override val isStackable = false
+    override val isStackable = false
 }
 
 class ArrowInstanceImpl(
     entity: ItemEntity, template: Arrow
-): ItemInstanceImpl(entity, template) {
+): EquippableItemInstanceImpl(entity, template) {
+    override val stats = CombatStats()
+    override val fixedBonusStats = null
+    override val isStackable = true
+
     override var equippedAt by entity::equippedAt
     override fun toString() = "Arrow(name=$name id=$id amount=$amount)"
 }

@@ -80,8 +80,7 @@ class CombatService(
 
             suspendTransaction {
                 // Player character must spend mana and arrows for attack (if weapon requires)
-                val kek = (attacker as? PlayerCharacterInstanceImpl)?.spendResources()
-                if (kek != false) {
+                if ((attacker as? PlayerCharacterInstanceImpl)?.spendResources() != false) {
                     when (attacker.weaponType) {
                         WeaponType.BOW -> performBowAttack(attacker, attacked)
                         WeaponType.FIST, WeaponType.DOUBLE_BLADES -> performSimpleAttacks(attacker, attacked, 2)
@@ -250,8 +249,6 @@ class CombatService(
         val attackDuration = calculateAttackTime(attacker.stats.atkSpd)
         val reuseDelay = calculateBowAttackReuseTime(attacker.stats.atkSpd)
 
-        nextAttackAvailableTimeMap[attacker.id] = currentTimeMillis() + attackDuration + reuseDelay
-
         send { SystemMessageResponse.YouCarefullyNockAnArrow }
 
         val usedSoulshot = (attacker as? PlayerCharacterInstanceImpl)?.inventory?.weapon?.soulshotCharged ?: false
@@ -264,10 +261,15 @@ class CombatService(
             AttackResponse(attacker, damageEffect, usedSoulshot)
         }
 
+        val delayBeforeHit = attackDuration * 0.7
+        val repriseTime = attackDuration * 0.3
+
         //Delay before launching an arrow
-        delay((attackDuration * 0.7).milliseconds)
+        delay(delayBeforeHit.milliseconds)
 
         withContext(currentCoroutineContext() + NonCancellable) {
+            // Register cooldown
+            nextAttackAvailableTimeMap[attacker.id] = (currentTimeMillis() + repriseTime + reuseDelay).roundToLong()
             //Launch an arrow!
             CoroutineScope(currentCoroutineContext() + NonCancellable).launch {
                 //Delay for time it takes for the arrow to reach the target
@@ -276,7 +278,7 @@ class CombatService(
             }
 
             //Delay for the time between the hit and the end of the attack animation
-            delay((attackDuration * 0.3).milliseconds)
+            delay(repriseTime.milliseconds)
         }
     }
 

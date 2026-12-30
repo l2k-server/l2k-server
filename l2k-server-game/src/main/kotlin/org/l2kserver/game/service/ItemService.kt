@@ -2,7 +2,6 @@ package org.l2kserver.game.service
 
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.l2kserver.game.configuration.properties.EnchantProperties
-import org.l2kserver.game.extensions.forEachInstanceMatching
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.l2kserver.game.extensions.model.item.canBeEnchantedBy
 import org.l2kserver.game.extensions.model.item.toScatteredItem
@@ -30,7 +29,6 @@ import org.l2kserver.game.model.actor.ActorInstance
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.model.actor.ScatteredItem
 import org.l2kserver.game.model.item.ArmorInstance
-import org.l2kserver.game.model.item.ArrowInstanceImpl
 import org.l2kserver.game.model.item.BookInstanceImpl
 import org.l2kserver.game.model.item.EnchantScrollInstanceImpl
 import org.l2kserver.game.model.item.MagicItemInstanceImpl
@@ -38,7 +36,6 @@ import org.l2kserver.game.model.item.EquippableItemInstanceImpl
 import org.l2kserver.game.model.item.Grade
 import org.l2kserver.game.model.item.SoulshotInstanceImpl
 import org.l2kserver.game.model.item.SpiritshotInstanceImpl
-import org.l2kserver.game.model.item.ItemInstance
 import org.l2kserver.game.model.item.ItemInstanceImpl
 import org.l2kserver.game.model.item.Slot
 import org.l2kserver.game.model.item.WeaponInstanceImpl
@@ -48,7 +45,6 @@ import org.l2kserver.game.model.item.SpiritshotInstance
 import org.l2kserver.game.model.item.ItemRegistry
 import org.l2kserver.game.model.item.JewelryInstance
 import org.l2kserver.game.model.item.WeaponInstance
-import org.l2kserver.game.model.item.WeaponType
 import org.l2kserver.game.model.reward.RewardItem
 import org.l2kserver.game.model.trade.PrivateStore
 import org.l2kserver.game.utils.withChance
@@ -73,6 +69,7 @@ class ItemService(
     private val geoDataService: GeoDataService,
     @param:Lazy private val skillService: SkillService,
     private val idGenerationService: IdGenerationService,
+    private val lockService: KeyedLockService,
     private val enchantProperties: EnchantProperties,
 
     override val gameWorld: GameWorld
@@ -425,7 +422,6 @@ class ItemService(
 
         log.info { "'$itemReceiver' has received $amount of '${itemTemplate.name}'" }
 
-        commit()
         return@suspendTransaction items
     }
 
@@ -437,9 +433,7 @@ class ItemService(
      * @param owner Owner of this [item]
      */
     suspend fun deleteItem(
-        item: ItemInstanceImpl,
-        amount: Int,
-        owner: PlayerCharacterInstanceImpl
+        item: ItemInstanceImpl, amount: Int, owner: PlayerCharacterInstanceImpl
     ) = suspendTransaction {
         require(item.isStackable || amount == 1) {
             "Cannot remove '$amount' of non-stackable '$item' of '${owner}'!"
@@ -456,17 +450,7 @@ class ItemService(
         } else {
             val response = UpdateItemsResponse()
             if (item is EquippableItemInstanceImpl && item.isEquipped) {
-                owner.inventory.disarmItem(item)
-                owner.inventory
-                response.wasModified(item)
-                val consumableId = (item as? WeaponInstanceImpl)?.consumes?.templateId
-                if (consumableId != null) {
-                    val arrow = owner.inventory.findAllByTemplateId(consumableId).firstOrNull() as? ArrowInstanceImpl
-                    arrow?.let {
-                        it.equippedAt = null
-                        response.wasModified(it)
-                    }
-                }
+                response.addAll(owner.inventory.disarmItem(item))
                 broadcastActorInfo(owner)
             }
             response.wasDeleted(item)
@@ -545,7 +529,9 @@ class ItemService(
 
         if (!weapon.canUseSoulshot(soulshot) || weapon.soulshotCharged) return
 
-        val reducedSoulshot = character.inventory.reduceAmount(soulshot.id, weapon.soulshotUsed)
+        val reducedSoulshot = suspendTransaction {
+            character.inventory.reduceAmount(soulshot.id, weapon.soulshotUsed)
+        }
 
         weapon.soulshotCharged = true
         send { SystemMessageResponse.SoulshotEnabled }
@@ -570,7 +556,9 @@ class ItemService(
 
         if (!weapon.canUseSpiritshot(spiritshot) || weapon.spiritshotChargedType != null) return
 
-        val reducedSpiritshot = character.inventory.reduceAmount(spiritshot.id, weapon.soulshotUsed)
+        val reducedSpiritshot = suspendTransaction {
+            character.inventory.reduceAmount(spiritshot.id, weapon.soulshotUsed)
+        }
 
         weapon.spiritshotChargedType = spiritshot.spiritshotType
         send { SystemMessageResponse.SpiritshotEnabled }
@@ -610,92 +598,17 @@ class ItemService(
      * @param character Character, that tries to equip/take off item
      * @param item Item, that will be equipped/taken off
      */
-    @Suppress("NestedBlockDepth", "CyclomaticComplexMethod") //TODO Refactor?
     private suspend fun equipOrDisarmItem(
-        character: PlayerCharacterInstanceImpl,
-        item: EquippableItemInstanceImpl
-    ) {
-        val updatedItems = ArrayList<ItemInstance>(3)
+        character: PlayerCharacterInstanceImpl, item: EquippableItemInstanceImpl
+    ) = lockService.withLock(character.id) {
         suspendTransaction {
-            val paperDoll = character.inventory
+            val inventory = character.inventory
+            val itemSlots = item.type.availableSlots
 
-            if (item.isEquipped) updatedItems.add(paperDoll.disarmItem(item))
-            else when {
-                item.type.availableSlots.contains(Slot.TWO_HANDS) -> {
-                    paperDoll[Slot.TWO_HANDS]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.RIGHT_HAND]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.LEFT_HAND]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.TWO_HANDS))
-                }
-
-                item.type.availableSlots.contains(Slot.RIGHT_HAND) -> {
-                    paperDoll[Slot.TWO_HANDS]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.RIGHT_HAND]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.RIGHT_HAND))
-                }
-
-                item.type.availableSlots.contains(Slot.LEFT_HAND) -> {
-                    paperDoll[Slot.TWO_HANDS]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.LEFT_HAND]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.LEFT_HAND))
-                }
-
-                item.type.availableSlots.contains(Slot.UPPER_AND_LOWER_BODY) -> {
-                    paperDoll.upperBody?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll.lowerBody?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.UPPER_AND_LOWER_BODY))
-                }
-
-                item.type.availableSlots.contains(Slot.UPPER_BODY) -> {
-                    paperDoll.upperBody?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    updatedItems.add(paperDoll.equipItem(item, Slot.UPPER_BODY))
-                }
-
-                item.type.availableSlots.contains(Slot.LOWER_BODY) -> {
-                    paperDoll.upperBody?.let {
-                        if (it.type.availableSlots.contains(Slot.UPPER_AND_LOWER_BODY))
-                            updatedItems.add(paperDoll.disarmItem(it))
-                    }
-                    paperDoll.lowerBody?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.LOWER_BODY))
-                }
-
-                item.type.availableSlots.contains(Slot.TWO_SLOT_ACCESSORY) -> {
-                    paperDoll[Slot.FACE_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.HAIR_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.TWO_SLOT_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.TWO_SLOT_ACCESSORY))
-                }
-
-                item.type.availableSlots.contains(Slot.HAIR_ACCESSORY) -> {
-                    paperDoll[Slot.HAIR_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.TWO_SLOT_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.HAIR_ACCESSORY))
-                }
-
-                item.type.availableSlots.contains(Slot.FACE_ACCESSORY) -> {
-                    paperDoll[Slot.FACE_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-                    paperDoll[Slot.TWO_SLOT_ACCESSORY]?.let { updatedItems.add(paperDoll.disarmItem(it)) }
-
-                    updatedItems.add(paperDoll.equipItem(item, Slot.FACE_ACCESSORY))
-                }
-
-                else -> for ((index, slot) in item.type.availableSlots.withIndex()) {
-                    if (paperDoll[slot] == null) {
-                        updatedItems.add(paperDoll.equipItem(item, slot))
-                        break
-                    } else if (index == item.type.availableSlots.size - 1) {
-                        updatedItems.add(paperDoll.disarmItem(paperDoll[slot]!!))
-                        updatedItems.add(paperDoll.equipItem(item, slot))
-                    }
-                }
+            val updatedItems = if (item.isEquipped) inventory.disarmItem(item)
+            else {
+                val targetSlot = itemSlots.firstOrNull { inventory[it] == null } ?: itemSlots.last()
+                inventory.equipItem(item, targetSlot)
             }
 
             character.autoUsesSoulshot?.let {
@@ -712,52 +625,22 @@ class ItemService(
                 }
             }
 
-            updatedItems += equipAndDisarmArrows(updatedItems, character)
-        }
-
-        suspendTransaction {
             updatedItems.forEach {
-                if (it.isEquipped) {
+                if (it.item.isEquipped) {
                     //CRUTCH: Server must send
                     //SystemMessage -> CharacterResponse -> UpdatedItemResponse -> CharacterResponse
-                    //otherwise jewelry sucks
-                    send { SystemMessageResponse.EquipItem(it) }
+                    //otherwise jewelry changes are not displayed =(
+                    send { SystemMessageResponse.EquipItem(it.item) }
                     send { FullCharacterResponse(character) }
-                } else send { SystemMessageResponse.DisarmItem(it) }
+                } else send { SystemMessageResponse.DisarmItem(it.item) }
             }
 
 
-            send {
-                val response = UpdateItemsResponse()
-                updatedItems.forEach { response.wasModified(it) }
-
-                response
-            }
+            send { UpdateItemsResponse().addAll(updatedItems) }
 
             broadcastActorInfo(character)
             log.info { "'$character' has equipped item '$item'" }
             //TODO Recalculate skillList
-        }
-    }
-
-    private suspend fun equipAndDisarmArrows(
-        updatedItems: ArrayList<ItemInstance>, character: PlayerCharacterInstanceImpl
-    ): List<ItemInstance> = buildList(2) {
-        updatedItems.forEachInstanceMatching<WeaponInstanceImpl>({ it.type == WeaponType.BOW }) { bow ->
-            if (bow.isEquipped) bow.consumes?.let {
-                character.inventory.findAllByTemplateId(it.templateId).firstOrNull()
-                    ?.let { consumable -> if (consumable is ArrowInstanceImpl) {
-                        consumable.equippedAt = Slot.LEFT_HAND
-                        add(consumable)
-                    }}
-            }
-            else bow.consumes?.let {
-                character.inventory.findAllByTemplateId(it.templateId).firstOrNull()
-                    ?.let { consumable -> if (consumable is ArrowInstanceImpl) {
-                        consumable.equippedAt = null
-                        add(consumable)
-                    }}
-            }
         }
     }
 

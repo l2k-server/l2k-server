@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.assertNull
 import kotlin.test.Test
 import org.junit.jupiter.api.assertThrows
@@ -27,7 +28,6 @@ import org.l2kserver.game.handler.dto.request.UseItemRequest
 import org.l2kserver.game.handler.dto.response.FullCharacterResponse
 import org.l2kserver.game.handler.dto.response.DroppedItemResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
-import org.l2kserver.game.handler.dto.response.UpdateItemOperation
 import org.l2kserver.game.handler.dto.response.UpdateItemsResponse
 import org.l2kserver.game.handler.dto.response.UpdateStatusResponse
 import org.l2kserver.game.handler.dto.response.GaugeColor
@@ -40,11 +40,10 @@ import org.l2kserver.game.handler.dto.response.DeleteObjectResponse
 import org.l2kserver.game.handler.dto.response.PickUpItemResponse
 import org.l2kserver.game.handler.dto.response.StatusAttribute
 import org.l2kserver.game.domain.ItemEntity
+import org.l2kserver.game.domain.ItemOperation
 import org.l2kserver.game.domain.ItemTable
 import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.handler.dto.response.ChooseItemToEnchantResponse
-import org.l2kserver.game.handler.dto.response.item
-import org.l2kserver.game.handler.dto.response.operation
 import org.l2kserver.game.model.actor.character.Posture
 import org.l2kserver.game.model.item.ItemRegistry
 import org.l2kserver.game.model.item.Slot
@@ -76,9 +75,9 @@ class ItemServiceTests(
         assertFalse(suspendTransaction { ItemEntity.existsById(itemId) }, "Item must not exist")
 
         val updateResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
-        val (item, operation) = updateResponse.operations[0]
-        assertEquals(itemId, item.id)
-        assertEquals(UpdateItemOperation.REMOVE, operation)
+
+        assertIs<ItemOperation.REMOVE>(updateResponse.operations[0])
+        assertEquals(itemId, updateResponse.operations[0].item.id)
 
         val updateStatusResponse = assertIs<UpdateStatusResponse>(context.pullResponse())
         assertEquals(StatusAttribute.CUR_LOAD, updateStatusResponse.attributes.keys.first())
@@ -100,9 +99,10 @@ class ItemServiceTests(
 
             val updateResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
             assertEquals(itemId, updateResponse.operations[0].item.id)
-            assertEquals(UpdateItemOperation.MODIFY, updateResponse.operations[0].operation)
+            assertIs<ItemOperation.MODIFY>(updateResponse.operations[0])
+
             assertEquals(itemId, updateResponse.operations[1].item.id)
-            assertEquals(UpdateItemOperation.REMOVE, updateResponse.operations[1].operation)
+            assertIs<ItemOperation.REMOVE>(updateResponse.operations[1])
 
             val updateStatusResponse = assertIs<UpdateStatusResponse>(context.pullResponse())
             assertEquals(character.id, updateStatusResponse.objectId)
@@ -123,9 +123,8 @@ class ItemServiceTests(
             assertEquals(9, ItemEntity.findById(itemId)?.amount)
 
             val updatedItems = assertIs<UpdateItemsResponse>(context.pullResponse())
-            val (item, operation) = updatedItems.operations[0]
-            assertEquals(itemId, item.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation)
+            assertEquals(itemId, updatedItems.operations[0].item.id)
+            assertIs<ItemOperation.MODIFY>(updatedItems.operations[0])
         }
     }
 
@@ -183,10 +182,8 @@ class ItemServiceTests(
             assertIs<SystemMessageResponse>(context.pullResponse())
             val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
 
-            val (item, operation) = updateItemsResponse.operations[0]
-            assertEquals(itemId, item.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation)
-
+            assertEquals(itemId, updateItemsResponse.operations[0].item.id)
+            assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations[0])
 
             assertIs<FullCharacterResponse>(context.pullResponse())
 
@@ -210,10 +207,8 @@ class ItemServiceTests(
             assertIs<SystemMessageResponse>(context.pullResponse())
             val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
 
-            val (item, operation) = updateItemsResponse.operations[0]
-            assertEquals(itemId, item.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation)
-
+            assertEquals(itemId, updateItemsResponse.operations[0].item.id)
+            assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations[0])
 
             assertIs<FullCharacterResponse>(context.pullResponse())
 
@@ -242,18 +237,16 @@ class ItemServiceTests(
             assertIs<FullCharacterResponse>(context.pullResponse())
             val updatedItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
 
-            val (takenOffItem, operation1) = updatedItemsResponse.operations[0]
-            assertEquals(items[0].id, takenOffItem.id)
-            assertFalse(takenOffItem.isEquipped)
-            assertEquals(UpdateItemOperation.MODIFY, operation1)
+            //Check taken off item
+            assertEquals(items[0].id, updatedItemsResponse.operations[0].item.id)
+            assertFalse(updatedItemsResponse.operations[0].item.isEquipped)
+            assertIs<ItemOperation.MODIFY>(updatedItemsResponse.operations[0])
 
-            val (usedItem, operation2) = updatedItemsResponse.operations[1]
-            assertEquals(items[1].id, usedItem.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation2)
-
+            //Check used item
+            assertEquals(items[1].id, updatedItemsResponse.operations[1].item.id)
+            assertIs<ItemOperation.MODIFY>(updatedItemsResponse.operations[1])
             assertIs<FullCharacterResponse>(context.pullResponse())
-
-            assertEquals(Slot.RIGHT_HAND, ItemEntity.findById(usedItem.id)!!.equippedAt)
+            assertEquals(Slot.RIGHT_HAND, ItemEntity.findById(items[1].id)!!.equippedAt)
         }
     }
 
@@ -282,19 +275,19 @@ class ItemServiceTests(
             val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
             assertEquals(3, updateItemsResponse.operations.size)
 
-            val (takenOffItem1, operation1) = updateItemsResponse.operations[0]
+            val takenOffItem1 = updateItemsResponse.operations[0].item
             assertEquals(items[0].id, takenOffItem1.id)
             assertFalse(takenOffItem1.isEquipped)
-            assertEquals(UpdateItemOperation.MODIFY, operation1)
+            assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations[0])
 
-            val (takenOffItem2, operation2) = updateItemsResponse.operations[1]
+            val takenOffItem2 = updateItemsResponse.operations[1].item
             assertEquals(items[1].id, takenOffItem2.id)
             assertFalse(takenOffItem2.isEquipped)
-            assertEquals(UpdateItemOperation.MODIFY, operation2)
+            assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations[1])
 
-            val (usedItem, operation3) = updateItemsResponse.operations[2]
+            val usedItem = updateItemsResponse.operations[2].item
             assertEquals(items[2].id, usedItem.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation3)
+            assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations[2])
 
             assertIs<FullCharacterResponse>(context.pullResponse())
 
@@ -329,9 +322,9 @@ class ItemServiceTests(
             assertFalse(ItemEntity.existsById(item.id), "Item must not exist")
 
             val updateItemResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
-            val (updatedItem, operation) = updateItemResponse.operations[0]
+            val updatedItem = updateItemResponse.operations[0].item
             assertEquals(item.id, updatedItem.id)
-            assertEquals(UpdateItemOperation.REMOVE, operation)
+            assertIs<ItemOperation.REMOVE>(updateItemResponse.operations[0])
 
             val updateStatusResponse = assertIs<UpdateStatusResponse>(context.pullResponse())
             assertEquals(character.id, updateStatusResponse.objectId)
@@ -373,9 +366,10 @@ class ItemServiceTests(
 
             val updateResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
             assertEquals(itemId, updateResponse.operations[0].item.id)
-            assertEquals(UpdateItemOperation.MODIFY, updateResponse.operations[0].operation)
+            assertIs<ItemOperation.MODIFY>(updateResponse.operations[0])
+
             assertEquals(itemId, updateResponse.operations[1].item.id)
-            assertEquals(UpdateItemOperation.REMOVE, updateResponse.operations[1].operation)
+            assertIs<ItemOperation.REMOVE>(updateResponse.operations[1])
 
             assertIs<UpdateStatusResponse>(context.pullResponse())
         }
@@ -413,9 +407,8 @@ class ItemServiceTests(
             assertEquals(2, droppedItemResponse.scatteredItem.amount)
 
             val updatedItems = assertIs<UpdateItemsResponse>(context.pullResponse())
-            val (item, operation) = updatedItems.operations[0]
-            assertEquals(itemId, item.id)
-            assertEquals(UpdateItemOperation.MODIFY, operation)
+            assertEquals(itemId, updatedItems.operations[0].item.id)
+            assertIs<ItemOperation.MODIFY>(updatedItems.operations[0])
 
             assertIs<UpdateStatusResponse>(context.pullResponse())
         }
@@ -670,8 +663,8 @@ class ItemServiceTests(
         assertEquals(scatteredItem.id, deleteObjectResponse.gameObjectId)
 
         val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
-        assertEquals(UpdateItemOperation.ADD, updateItemsResponse.operations.first().operation)
-        assertEquals(HeavensDivider.id, updateItemsResponse.operations.first().first.templateId)
+        assertIs<ItemOperation.ADD>(updateItemsResponse.operations.first())
+        assertEquals(HeavensDivider.id, updateItemsResponse.operations.first().item.templateId)
         assertNotEquals(existingItem.id, updateItemsResponse.operations.first().item.id)
 
         assertIs<UpdateStatusResponse>(context.pullResponse())
@@ -711,8 +704,8 @@ class ItemServiceTests(
         assertEquals(scatteredItem.id, deleteObjectResponse.gameObjectId)
 
         val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
-        assertEquals(UpdateItemOperation.MODIFY, updateItemsResponse.operations.first().operation)
-        assertEquals(WoodenArrow.id, updateItemsResponse.operations.first().first.templateId)
+        assertIs<ItemOperation.MODIFY>(updateItemsResponse.operations.first())
+        assertEquals(WoodenArrow.id, updateItemsResponse.operations.first().item.templateId)
 
         assertIs<UpdateStatusResponse>(context.pullResponse())
 
@@ -749,7 +742,7 @@ class ItemServiceTests(
             assertIs<SystemMessageResponse.SoulshotEnabled>(context.pullResponse())
             val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
             assertEquals(soulshot.id, updateItemsResponse.operations[0].item.id)
-            assertEquals(UpdateItemOperation.MODIFY, updateItemsResponse.operations[0].operation)
+            assertIs<ItemOperation.MODIFY>( updateItemsResponse.operations[0])
         }
     }
 
@@ -759,7 +752,7 @@ class ItemServiceTests(
         val context = sessionContextOf(character.id)!!
 
         //Delete weapon
-        character.inventory.delete(character.inventory.weapon!!)
+        transaction { character.inventory.delete(character.inventory.weapon!!) }
 
         //Create soulshot
         val testSoulshotAmount = 10
@@ -843,7 +836,7 @@ class ItemServiceTests(
             assertIs<SystemMessageResponse.SoulshotEnabled>(context.pullResponse())
             val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
             assertEquals(soulshot.id, updateItemsResponse.operations[0].item.id)
-            assertEquals(UpdateItemOperation.REMOVE, updateItemsResponse.operations[0].operation)
+            assertIs<ItemOperation.REMOVE>(updateItemsResponse.operations[0])
         }
     }
 
@@ -861,7 +854,7 @@ class ItemServiceTests(
         // Check responses - item consumed at start of cast
         val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
         assertEquals(scroll.id, updateItemsResponse.operations[0].item.id)
-        assertEquals(UpdateItemOperation.REMOVE, updateItemsResponse.operations[0].operation)
+        assertIs<ItemOperation.REMOVE>(updateItemsResponse.operations[0])
 
         // Check scroll is consumed (consumesToStart is consumed at the start of casting)
         val scrollAfterUsage = character.inventory.findAllByTemplateId(scroll.templateId).firstOrNull()
@@ -890,5 +883,4 @@ class ItemServiceTests(
         assertNotNull(bonusStats, "Effect should provide fixed bonus stats")
         assertEquals(4, bonusStats.accuracy, "Effect should give +4 accuracy")
     }
-
 }

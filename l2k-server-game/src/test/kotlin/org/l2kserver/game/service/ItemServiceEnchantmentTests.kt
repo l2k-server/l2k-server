@@ -16,13 +16,11 @@ import org.l2kserver.game.handler.dto.response.CloseChooseItemToEnchantResponse
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
 import org.l2kserver.game.handler.dto.response.UpdateItemsResponse
 import org.l2kserver.game.domain.ItemEntity
+import org.l2kserver.game.domain.ItemOperation
 import org.l2kserver.game.domain.ItemTable
 import org.l2kserver.game.extensions.pullResponse
 import org.l2kserver.game.handler.dto.response.StatusAttribute
-import org.l2kserver.game.handler.dto.response.UpdateItemOperation
 import org.l2kserver.game.handler.dto.response.UpdateStatusResponse
-import org.l2kserver.game.handler.dto.response.item
-import org.l2kserver.game.handler.dto.response.operation
 import org.l2kserver.game.network.session.sessionContextOf
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
@@ -59,14 +57,14 @@ class ItemServiceEnchantmentTests(
         // Check responses
         val updateScrollResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
         assertEquals(enchantScrollId, updateScrollResponse.operations[0].item.id)
-        assertEquals(UpdateItemOperation.REMOVE, updateScrollResponse.operations[0].operation)
+        assertIs<ItemOperation.REMOVE>(updateScrollResponse.operations[0])
 
         val updateWeightResponse = assertIs<UpdateStatusResponse>(context.pullResponse())
         assertEquals(character.inventory.weight, updateWeightResponse.attributes[StatusAttribute.CUR_LOAD])
 
         val updateWeaponResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
         assertEquals(weaponId, updateWeaponResponse.operations[0].item.id)
-        assertEquals(UpdateItemOperation.MODIFY, updateWeaponResponse.operations[0].operation)
+        assertIs<ItemOperation.MODIFY>(updateWeaponResponse.operations[0])
 
         assertIs<SystemMessageResponse.YourItemHasBeenSuccessfullyEnchanted>(context.pullResponse())
 

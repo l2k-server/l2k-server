@@ -16,10 +16,10 @@ import org.l2kserver.game.handler.dto.response.PvPStatusResponse
 import org.l2kserver.game.handler.dto.response.StartFightingResponse
 import org.l2kserver.game.handler.dto.response.StatusAttribute
 import org.l2kserver.game.handler.dto.response.SystemMessageResponse
-import org.l2kserver.game.handler.dto.response.UpdateItemOperation
 import org.l2kserver.game.handler.dto.response.UpdateItemsResponse
 import org.l2kserver.game.handler.dto.response.UpdateStatusResponse
 import org.l2kserver.game.domain.ItemEntity
+import org.l2kserver.game.domain.ItemOperation
 import org.l2kserver.game.extensions.toSpawnPosition
 import org.l2kserver.game.handler.dto.request.UseItemRequest
 import org.l2kserver.game.handler.dto.response.ActorDiedResponse
@@ -27,8 +27,6 @@ import org.l2kserver.game.handler.dto.response.ChangeMoveTypeResponse
 import org.l2kserver.game.handler.dto.response.FullCharacterResponse
 import org.l2kserver.game.handler.dto.response.ShotUsedResponse
 import org.l2kserver.game.handler.dto.response.StopFightingResponse
-import org.l2kserver.game.handler.dto.response.item
-import org.l2kserver.game.handler.dto.response.operation
 import org.l2kserver.game.model.actor.ActorInstance
 import org.l2kserver.game.model.actor.character.PvpState
 import org.l2kserver.game.model.actor.npc.NpcRegistry
@@ -243,7 +241,7 @@ class CombatServiceTest @Autowired constructor(
 
         // Check attacker's responses
         val updateItemsResponse = assertIs<UpdateItemsResponse>(context.pullResponse())
-        assertEquals(UpdateItemOperation.REMOVE, updateItemsResponse.operations.first().operation)
+        assertIs<ItemOperation.REMOVE>(updateItemsResponse.operations.first())
         assertEquals(arrowsId, updateItemsResponse.operations.first().item.id)
 
         val updateStatusResponse = assertIs<UpdateStatusResponse>(context.pullResponse())

@@ -7,6 +7,7 @@ import org.l2kserver.game.extensions.model.item.toItemInstance
 import org.l2kserver.game.model.actor.PlayerCharacterInstanceImpl
 import org.l2kserver.game.extensions.filterIsInstanceAnd
 import org.l2kserver.game.model.item.ArmorInstanceImpl
+import org.l2kserver.game.model.item.ArrowInstanceImpl
 import org.l2kserver.game.model.item.JewelryInstanceImpl
 import org.l2kserver.game.model.item.EquippableItemInstanceImpl
 import org.l2kserver.game.model.item.WeaponInstanceImpl
@@ -14,6 +15,7 @@ import org.l2kserver.game.model.item.ItemInstance
 import org.l2kserver.game.model.item.ItemInstanceImpl
 import org.l2kserver.game.model.item.ItemRegistry
 import org.l2kserver.game.model.item.Slot
+import org.l2kserver.game.model.item.WeaponType
 import java.util.EnumMap
 import java.util.concurrent.ConcurrentHashMap
 
@@ -22,10 +24,10 @@ private const val ADENA_TEMPLATE_ID = 57
 /**
  * DAO class to access all the items of character
  */
-class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance> {
+class Inventory(val owner: PlayerCharacterInstanceImpl) : Collection<ItemInstance> {
 
     private val items: MutableMap<Int, ItemInstanceImpl> = ConcurrentHashMap()
-    private lateinit var equippedItems: EnumMap<Slot, EquippableItemInstanceImpl>
+    private val equippedItems = EnumMap<Slot, EquippableItemInstanceImpl>(Slot::class.java)
 
     init {
         reload()
@@ -39,9 +41,10 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
     val leftRing: JewelryInstanceImpl? get() = equippedItems[Slot.LEFT_RING] as JewelryInstanceImpl?
     val headgear: ArmorInstanceImpl? get() = equippedItems[Slot.HEADGEAR] as ArmorInstanceImpl?
     val oneHanded: WeaponInstanceImpl? get() = equippedItems[Slot.RIGHT_HAND] as WeaponInstanceImpl?
-    val shield: ArmorInstanceImpl? get() = equippedItems[Slot.LEFT_HAND] as ArmorInstanceImpl?
+    val shield: ArmorInstanceImpl? get() = equippedItems[Slot.LEFT_HAND] as? ArmorInstanceImpl?
     val gloves: ArmorInstanceImpl? get() = equippedItems[Slot.GLOVES] as ArmorInstanceImpl?
-    val upperBody: ArmorInstanceImpl? get() = (equippedItems[Slot.UPPER_BODY]
+    val upperBody: ArmorInstanceImpl?
+        get() = (equippedItems[Slot.UPPER_BODY]
             ?: equippedItems[Slot.UPPER_AND_LOWER_BODY]) as ArmorInstanceImpl?
     val lowerBody: ArmorInstanceImpl? get() = equippedItems[Slot.LOWER_BODY] as ArmorInstanceImpl?
     val boots: ArmorInstanceImpl? get() = equippedItems[Slot.BOOTS] as ArmorInstanceImpl?
@@ -56,7 +59,7 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
     val weapon: WeaponInstanceImpl? get() = this.oneHanded ?: this.twoHanded
 
     operator fun get(key: Slot) = equippedItems[key]
-    operator fun set(key: Slot, value: EquippableItemInstanceImpl?) {
+    private operator fun set(key: Slot, value: EquippableItemInstanceImpl?) {
         if (value != null) require(items.values.contains(value)) {
             "$owner tries to equip the item he does not own!!!"
         }
@@ -133,11 +136,11 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
      * or there is no item by [itemId] in this inventory
      * @return Updated item if amount was reduced, null if item was fully deleted
      */
-    fun reduceAmount(itemId: Int, value: Int) = transaction {
+    fun reduceAmount(itemId: Int, value: Int): ItemInstanceImpl? {
         val item = requireNotNull(items[itemId]) { "No item with id $itemId exists at $owner inventory" }
         require(item.amount >= value) { "Cannot reduce $item amount - $value is greater than item amount" }
 
-        return@transaction if (item.amount == value) {
+        return if (item.amount == value) {
             delete(item)
             null
         } else {
@@ -147,7 +150,7 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
     }
 
     /** Deletes item from inventory (and db) */
-    fun delete(item: ItemInstance) = transaction {
+    fun delete(item: ItemInstance) {
         require(item.ownerId == owner.id) { "$owner tries to delete someone else's item!!!" }
 
         ItemTable.deleteWhere { ItemTable.id eq item.id }
@@ -156,30 +159,55 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
         if (item.isEquipped) updateEquippedItems()
     }
 
+    //TODO Надо как то ограничить запись поля equippedAt, чтобы сервисы могли менять его только через Inventory
     /**
      * Equips this item - stores it to [slot] at paper doll and updates database
      *
-     * @return equipped item
+     * @return List of performed operations - equipping [item] and disarming conflicting ones
      */
-    fun equipItem(item: EquippableItemInstanceImpl, slot: Slot): EquippableItemInstanceImpl = transaction {
+    fun equipItem(item: EquippableItemInstanceImpl, slot: Slot) = buildList {
         require(item.type.availableSlots.contains(slot)) { "$item cannot be equipped to $slot" }
+
+        slot.incompatibleSlots().forEach { conflictingSlot ->
+            this@Inventory[conflictingSlot]?.let { addAll(this@Inventory.disarmItem(it)) }
+        }
+
         item.equippedAt = slot
         this@Inventory[slot] = item
 
-        return@transaction item
+        add(ItemOperation.MODIFY(item))
+
+        // Arrows (consumables of bow) must be displayed at LEFT HAND slot
+        // Bow is two-handed, so at this time no items must be equipped at left hand
+        (item as? WeaponInstanceImpl)?.takeIf { it.type == WeaponType.BOW }?.consumes?.let {
+            (findAllByTemplateId(it.templateId).firstOrNull() as? ArrowInstanceImpl)?.let { arrow ->
+                arrow.equippedAt = Slot.LEFT_HAND
+                this@Inventory[Slot.LEFT_HAND] = arrow
+                add(ItemOperation.MODIFY(arrow))
+            }
+        }
     }
 
     /**
      * Disarms this item - replaces it from slot at paper doll and updates database
      *
-     * @return disarmed item
+     * @return Performed operation - disarming item
      */
-    fun disarmItem(item: EquippableItemInstanceImpl): EquippableItemInstanceImpl = transaction {
+    fun disarmItem(item: EquippableItemInstanceImpl) = buildList {
         item.equippedAt?.let {
             this@Inventory[it] = null
             item.equippedAt = null
         }
-        return@transaction item
+        add(ItemOperation.MODIFY(item))
+
+        // Disarm arrows if bow was disarmed
+        if (item is WeaponInstanceImpl && item.type == WeaponType.BOW) {
+            this@Inventory[Slot.LEFT_HAND]?.let { arrow ->
+                arrow.equippedAt = null
+                this@Inventory[Slot.LEFT_HAND] = null
+                add(ItemOperation.MODIFY(arrow))
+            }
+        }
     }
 
     /** Reloads all the items from the database */
@@ -196,9 +224,9 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
 
     /** Updates the equipped items list */
     private fun updateEquippedItems() {
-        equippedItems = items.values
-            .filterIsInstanceAnd<EquippableItemInstanceImpl> { it.equippedAt != null }
-            .associateByTo(EnumMap(Slot::class.java)) { it.equippedAt!! }
+        equippedItems.clear()
+        equippedItems.putAll(items.values.filterIsInstanceAnd<EquippableItemInstanceImpl> { it.equippedAt != null }
+            .associateByTo(EnumMap(Slot::class.java)) { it.equippedAt!! })
     }
 
     override val size by items::size
@@ -209,4 +237,23 @@ class Inventory(val owner: PlayerCharacterInstanceImpl): Collection<ItemInstance
 
     override fun toString() =
         "Inventory(ownerId=${owner.id}, items=${items.values}, equippedItems=$equippedItems, size=$size)"
+}
+
+sealed interface ItemOperation {
+    val item: ItemInstance
+
+    val operationId: Short get() = when (this) {
+        is ADD -> 1
+        is MODIFY -> 2
+        is REMOVE -> 3
+    }
+
+    @JvmInline
+    value class ADD(override val item: ItemInstance) : ItemOperation
+
+    @JvmInline
+    value class MODIFY(override val item: ItemInstance) : ItemOperation
+
+    @JvmInline
+    value class REMOVE(override val item: ItemInstance) : ItemOperation
 }

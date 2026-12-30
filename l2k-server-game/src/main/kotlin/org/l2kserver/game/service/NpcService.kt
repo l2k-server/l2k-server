@@ -92,8 +92,6 @@ class NpcService(
         //Set npc state to default
         npc.state = NpcState.Idle
 
-        npc.targetedBy.forEach { it.asMutable().targetId = null }
-
         //Delete corpse from game world after delay
         delay(CORPSE_DISAPPEARANCE_DELAY_MS.milliseconds)
         remove(npc)

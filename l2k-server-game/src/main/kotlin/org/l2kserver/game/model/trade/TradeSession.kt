@@ -37,9 +37,11 @@ class TradeSession(
         const val REQUEST_TIMEOUT_SECONDS = 10L
     }
 
-    fun confirm(by: PlayerCharacterInstance) = if (initiatorId == by.id)
-        initiatorConfirmed = true
-    else targetConfirmed = true
+    fun confirm(by: PlayerCharacterInstance) = when (by.id) {
+        initiatorId -> initiatorConfirmed = true
+        targetId -> targetConfirmed = true
+        else -> error("$by is not participant of trade session $this!!!")
+    }
 
     fun addItem(item: ItemInstance, amount: Int) = when (item.ownerId) {
         initiatorId -> initiatorItems[item.id] = amount

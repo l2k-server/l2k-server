@@ -15,7 +15,7 @@ sealed interface TradeItemAdded: ResponsePacket {
             putUByte(TRADE_ITEM_ADDED_BY_SELF_PACKET_ID)
             putShort(1) //item positions amount
 
-            putShort(item.category.id.toShort())
+            putShort(item.category.id)
             putInt(item.id)
             putInt(item.templateId)
             putInt(amount)
@@ -34,7 +34,7 @@ sealed interface TradeItemAdded: ResponsePacket {
             putUByte(TRADE_ITEM_ADDED_BY_PARTNER_PACKET_ID)
             putShort(1) //item positions amount
 
-            putShort(item.category.id.toShort())
+            putShort(item.category.id)
             putInt(item.id)
             putInt(item.templateId)
             putInt(amount)

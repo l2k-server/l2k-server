@@ -17,7 +17,7 @@ data class TradeStartResponse(
         putShort(itemsToExchange.size.toShort())
 
         itemsToExchange.forEach { item ->
-            putShort(item.category.id.toShort())
+            putShort(item.category.id)
             putInt(item.id)
             putInt(item.templateId)
             putInt(item.amount)
